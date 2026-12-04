@@ -8,12 +8,23 @@ type ClientStatus = 'LEAD' | 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
 type ProjectStatus = 'ACTIVE' | 'COMPLETED' | 'ON_HOLD' | 'CANCELLED';
 
 export type ProspectHighlight = 'none' | 'green' | 'yellow' | 'blue' | 'white';
+export type ProspectAuditStatus = 'AUDITED' | 'NOT_AUDITED';
+export type ProspectChannel = 'INSTAGRAM' | 'FACEBOOK' | 'CELL_PHONE' | 'LINKEDIN' | 'EMAIL';
+export type ProspectState =
+  | 'REJECTED'
+  | 'ACCEPTED'
+  | 'FEEDBACK'
+  | 'NON_RESPONSE'
+  | 'CONTACTED_1'
+  | 'CONTACTED_2'
+  | 'CONTACTED_3';
+export type ProspectClassification = 'TARGET' | 'ALTERNATIVE' | 'REFERENCE' | 'UNCLASSIFIED';
 
 export interface ProspectMetadata extends Record<string, unknown> {
   emailUnavailable?: boolean;
   digitalPresenceUnavailable?: boolean;
   digitalProductType?: string;
-  audited?: boolean;
+  audited?: boolean | null;
   industry?: string;
   detectedProblem?: string;
   possibleService?: string;
@@ -31,6 +42,15 @@ export interface Client {
   email: string | null;
   phone: string | null;
   website: string | null;
+  contact: string | null;
+  industry: string | null;
+  audited: ProspectAuditStatus | null;
+  detectedProblem: string | null;
+  possibleService: string | null;
+  allowedChannel: ProspectChannel | null;
+  prospectState: ProspectState | null;
+  nextAction: string | null;
+  classification: ProspectClassification | null;
   status: ClientStatus;
   notes: string | null;
   metadata: ProspectMetadata;
@@ -102,7 +122,24 @@ export const clientsApi = {
 
   get: (id: string) => api<ClientDetail>(`/clients/${id}`),
 
-  create: (data: { name: string; email?: string; phone?: string; website?: string; status?: ClientStatus; notes?: string; metadata?: ProspectMetadata }) =>
+  create: (data: {
+    name: string;
+    email?: string | null;
+    phone?: string | null;
+    website?: string | null;
+    contact?: string | null;
+    industry?: string | null;
+    audited?: ProspectAuditStatus | null;
+    detectedProblem?: string | null;
+    possibleService?: string | null;
+    allowedChannel?: ProspectChannel | null;
+    prospectState?: ProspectState | null;
+    nextAction?: string | null;
+    classification?: ProspectClassification | null;
+    status?: ClientStatus;
+    notes?: string | null;
+    metadata?: ProspectMetadata;
+  }) =>
     api<Client>('/clients', { method: 'POST', body: data }),
 
   update: (
@@ -112,6 +149,15 @@ export const clientsApi = {
       email?: string | null;
       phone?: string | null;
       website?: string | null;
+      contact?: string | null;
+      industry?: string | null;
+      audited?: ProspectAuditStatus | null;
+      detectedProblem?: string | null;
+      possibleService?: string | null;
+      allowedChannel?: ProspectChannel | null;
+      prospectState?: ProspectState | null;
+      nextAction?: string | null;
+      classification?: ProspectClassification | null;
       status?: ClientStatus;
       notes?: string | null;
       metadata?: ProspectMetadata;

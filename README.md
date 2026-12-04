@@ -11,7 +11,17 @@ Plataforma interna para captar proyectos de desarrollo web en Freelancer, prepar
 
 ## Prospección y auditorías web
 
-La pestaña **Prospección** usa una grilla tipo hoja de cálculo con las columnas Empresa, Rubro, Auditoría, Web, Contacto, Problema detectado, Servicio posible, Canal permitido, Estado y Próxima acción. Las pestañas de mercado filtran por hoja del Excel. La paleta manual de cada empresa guarda el resaltado en `Client.metadata`; la importación `.xlsx` también reconoce los rellenos verde, amarillo, azul y blanco de la celda Empresa.
+La pestaña **Prospección** es una grilla editable en línea, con las columnas Empresa, Rubro, Auditado, Web, Contacto, Problema detectado, Servicio posible, Canal permitido, Estado, Próxima acción y Clasificación. Los cambios de texto se guardan al salir de la celda y los desplegables guardan al seleccionar:
+
+- **Auditado:** Auditado / No Auditado.
+- **Rubro:** Roofing / HVAC / physical therapy.
+- **Canal permitido:** Instagram / Facebook / Cell Phone / LinkedIn / Email.
+- **Estado:** Rejected / Accepted / Feedback / Non responce / Contacted_1 / Contacted_2 / Contacted_3.
+- **Clasificación:** Target (amarillo `#F1C232`), Alternative (azul `#6FA8DC`), Reference (verde `#00FF00`) o Sin clasificar (blanco/gris).
+
+La tabla permite importar `.csv` y `.xlsx`, editar registros existentes y exportar la vista filtrada como CSV compatible con Excel. Para el CSV de McKinney se importan las 35 empresas de las filas principales; las seis URLs de referencia se muestran aparte y nunca se crean como prospectos. La clasificación de McKinney se determina por la lista de empresas indicada, no por las columnas auxiliares del CSV.
+
+Los campos de prospección se guardan como columnas tipadas de `clients` (incluidos enums para Auditoría, Canal, Estado y Clasificación); los campos largos usan `TEXT`. Render ejecuta `prisma migrate deploy` antes de iniciar la API. CORS acepta el origen productivo configurado y las URLs preview del proyecto Vercel `fstail-platform-<deployment>-fstailsolution-2686s-projects.vercel.app`.
 
 Desde **Nueva auditoría** se puede importar `.json` estructurado o el informe `.txt` con encabezados `Cliente`, `Dominio`, `Fecha` y bloques `HERRAMIENTA: ... [COMPLETADO]`. El importador asigna cada herramienta a su sección, resume los resultados JSON de PageSpeed/Lighthouse y trata de vincular el cliente por nombre o dominio. La pantalla permite descargar `plantilla-importar-auditoria.json`.
 

@@ -33,6 +33,44 @@ enum ClientStatus {
   ARCHIVED
 }
 
+enum ProspectAuditStatus {
+  AUDITED     @map("Auditado")
+  NOT_AUDITED @map("No Auditado")
+
+  @@map("prospect_audit_status")
+}
+
+enum ProspectChannel {
+  INSTAGRAM  @map("Instagram")
+  FACEBOOK   @map("Facebook")
+  CELL_PHONE @map("Cell Phone")
+  LINKEDIN   @map("LinkedIn")
+  EMAIL      @map("Email")
+
+  @@map("prospect_channel")
+}
+
+enum ProspectState {
+  REJECTED       @map("Rejected")
+  ACCEPTED       @map("Accepted")
+  FEEDBACK       @map("Feedback")
+  NON_RESPONSE   @map("Non responce")
+  CONTACTED_1    @map("Contacted_1")
+  CONTACTED_2    @map("Contacted_2")
+  CONTACTED_3    @map("Contacted_3")
+
+  @@map("prospect_state")
+}
+
+enum ProspectClassification {
+  TARGET       @map("Target")
+  ALTERNATIVE  @map("Alternative")
+  REFERENCE    @map("Reference")
+  UNCLASSIFIED @map("Sin clasificar")
+
+  @@map("prospect_classification")
+}
+
 enum AuditStatus {
   DRAFT
   IN_PROGRESS
@@ -162,6 +200,15 @@ model Client {
   email       String?
   phone       String?
   website     String?
+  contact     String?      @db.Text
+  industry    String?
+  audited     ProspectAuditStatus?
+  detectedProblem String?  @map("detected_problem") @db.Text
+  possibleService String?  @map("possible_service") @db.Text
+  allowedChannel ProspectChannel? @map("allowed_channel")
+  prospectState ProspectState? @map("prospect_state")
+  nextAction  String?      @map("next_action") @db.Text
+  classification ProspectClassification?
   status      ClientStatus @default(LEAD)
   notes       String?
   metadata    Json         @default("{}")

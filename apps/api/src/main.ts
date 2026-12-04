@@ -8,6 +8,9 @@ import { json, urlencoded } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 
+const VERCEL_PREVIEW_ORIGIN =
+  /^https:\/\/fstail-platform-[a-z0-9]+-fstailsolution-2686s-projects\.vercel\.app$/i;
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bodyParser: false });
   const config = app.get(ConfigService);
@@ -50,7 +53,7 @@ async function bootstrap() {
       if (!origin) {
         return callback(null, true);
       }
-      if (corsOrigins.includes(origin)) {
+      if (corsOrigins.includes(origin) || VERCEL_PREVIEW_ORIGIN.test(origin)) {
         return callback(null, true);
       }
       // Log útil para debug

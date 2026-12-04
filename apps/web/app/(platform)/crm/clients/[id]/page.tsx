@@ -57,14 +57,23 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
                 { label: 'Phone', value: client.phone },
                 { label: 'Sitio / producto digital', value: client.metadata?.digitalPresenceUnavailable ? 'No tiene web/producto digital' : client.metadata?.digitalProductType || 'Sin tipo registrado' },
                 { label: 'URL', value: client.website },
-                { label: 'Industria', value: client.metadata?.industry },
-                { label: 'Auditado', value: client.metadata?.audited ? 'Sí' : 'No' },
+                { label: 'Industria', value: client.industry || client.metadata?.industry },
+                {
+                  label: 'Auditado',
+                  value: client.audited === 'AUDITED'
+                    ? 'Auditado'
+                    : client.audited === 'NOT_AUDITED'
+                      ? 'No Auditado'
+                      : client.metadata?.audited
+                        ? 'Auditado'
+                        : '—',
+                },
               ].map(({ label, value }) => (
                 <div key={label}>
                   <dt className="text-xs text-surface-500">{label}</dt>
                   <dd className="mt-0.5 text-sm text-surface-100">
                     {value ? (
-                      label === 'URL' ? (
+                      label === 'URL' && /^https?:\/\//i.test(String(value)) ? (
                         <a href={value} target="_blank" rel="noopener noreferrer"
                           className="text-gold-400 hover:text-gold-300">
                           {value}
@@ -91,13 +100,41 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
             </h2>
             <dl className="grid gap-4 sm:grid-cols-2">
               {[
-                { label: 'Problema detectado', value: client.metadata?.detectedProblem },
-                { label: 'Servicio posible', value: client.metadata?.possibleService },
-                { label: 'Canal permitido', value: client.metadata?.allowedChannel },
-                { label: 'Estado', value: client.metadata?.prospectState },
-                { label: 'Próxima acción', value: client.metadata?.nextAction },
+                { label: 'Problema detectado', value: client.detectedProblem || client.metadata?.detectedProblem },
+                { label: 'Servicio posible', value: client.possibleService || client.metadata?.possibleService },
+                {
+                  label: 'Canal permitido',
+                  value: client.allowedChannel
+                    ? ({ INSTAGRAM: 'Instagram', FACEBOOK: 'Facebook', CELL_PHONE: 'Cell Phone', LINKEDIN: 'LinkedIn', EMAIL: 'Email' } as Record<string, string>)[client.allowedChannel]
+                    : client.metadata?.allowedChannel,
+                },
+                {
+                  label: 'Estado',
+                  value: client.prospectState
+                    ? ({
+                      REJECTED: 'Rejected',
+                      ACCEPTED: 'Accepted',
+                      FEEDBACK: 'Feedback',
+                      NON_RESPONSE: 'Non responce',
+                      CONTACTED_1: 'Contacted_1',
+                      CONTACTED_2: 'Contacted_2',
+                      CONTACTED_3: 'Contacted_3',
+                    } as Record<string, string>)[client.prospectState]
+                    : client.metadata?.prospectState,
+                },
+                { label: 'Próxima acción', value: client.nextAction || client.metadata?.nextAction },
                 { label: 'Mercado', value: client.metadata?.market },
-                { label: 'Categoría', value: client.metadata?.leadCategory },
+                {
+                  label: 'Categoría',
+                  value: client.classification
+                    ? ({
+                      TARGET: 'Target',
+                      ALTERNATIVE: 'Alternative',
+                      REFERENCE: 'Reference',
+                      UNCLASSIFIED: 'Sin clasificar',
+                    } as Record<string, string>)[client.classification]
+                    : client.metadata?.leadCategory,
+                },
               ].map(({ label, value }) => (
                 <div key={label}>
                   <dt className="text-xs text-surface-500">{label}</dt>

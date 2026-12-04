@@ -4,7 +4,6 @@ import {
   IsEmail,
   IsOptional,
   IsIn,
-  IsUrl,
   MaxLength,
   MinLength,
   IsObject,
@@ -13,6 +12,18 @@ import { PartialType, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 type ClientStatus = 'LEAD' | 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
 const CLIENT_STATUSES: ClientStatus[] = ['LEAD', 'ACTIVE', 'INACTIVE', 'ARCHIVED'];
+const PROSPECT_AUDIT_STATUSES = ['AUDITED', 'NOT_AUDITED'] as const;
+const PROSPECT_CHANNELS = ['INSTAGRAM', 'FACEBOOK', 'CELL_PHONE', 'LINKEDIN', 'EMAIL'] as const;
+const PROSPECT_STATES = [
+  'REJECTED',
+  'ACCEPTED',
+  'FEEDBACK',
+  'NON_RESPONSE',
+  'CONTACTED_1',
+  'CONTACTED_2',
+  'CONTACTED_3',
+] as const;
+const PROSPECT_CLASSIFICATIONS = ['TARGET', 'ALTERNATIVE', 'REFERENCE', 'UNCLASSIFIED'] as const;
 import { PaginationDto } from '../../common/dto/pagination.dto';
 
 export class CreateClientDto {
@@ -35,9 +46,59 @@ export class CreateClientDto {
 
   @ApiPropertyOptional({ example: 'https://acme.com' })
   @IsOptional()
-  @IsUrl()
-  @MaxLength(255)
+  @IsString()
+  @MaxLength(5000)
   website?: string;
+
+  @ApiPropertyOptional({ description: 'Spreadsheet contact value (email, phone, or text)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  contact?: string;
+
+  @ApiPropertyOptional({ example: 'Roofing' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  industry?: string;
+
+  @ApiPropertyOptional({ enum: PROSPECT_AUDIT_STATUSES })
+  @IsOptional()
+  @IsIn(PROSPECT_AUDIT_STATUSES)
+  audited?: (typeof PROSPECT_AUDIT_STATUSES)[number];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(50000)
+  detectedProblem?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(50000)
+  possibleService?: string;
+
+  @ApiPropertyOptional({ enum: PROSPECT_CHANNELS })
+  @IsOptional()
+  @IsIn(PROSPECT_CHANNELS)
+  allowedChannel?: (typeof PROSPECT_CHANNELS)[number];
+
+  @ApiPropertyOptional({ enum: PROSPECT_STATES })
+  @IsOptional()
+  @IsIn(PROSPECT_STATES)
+  prospectState?: (typeof PROSPECT_STATES)[number];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(50000)
+  nextAction?: string;
+
+  @ApiPropertyOptional({ enum: PROSPECT_CLASSIFICATIONS })
+  @IsOptional()
+  @IsIn(PROSPECT_CLASSIFICATIONS)
+  classification?: (typeof PROSPECT_CLASSIFICATIONS)[number];
 
   @ApiPropertyOptional({ enum: ['LEAD', 'ACTIVE', 'INACTIVE', 'ARCHIVED'], default: 'LEAD' })
   @IsOptional()
