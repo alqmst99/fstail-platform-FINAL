@@ -47,7 +47,7 @@ export class CreateClientDto {
   @ApiPropertyOptional({ example: 'Met at DevConf 2024' })
   @IsOptional()
   @IsString()
-  @MaxLength(2000)
+  @MaxLength(50000)
   notes?: string;
 
   @ApiPropertyOptional({ description: 'Arbitrary key-value metadata' })

@@ -50,6 +50,71 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
     downloadFile(`${exportName(audit.title)}.csv`, 'text/csv;charset=utf-8', csv);
   }
 
+  async function exportExcel() {
+    const { Workbook } = await import('exceljs');
+    const workbook = new Workbook();
+    const infoSheet = workbook.addWorksheet('Auditoria');
+    infoSheet.columns = [
+      { header: 'Campo', key: 'field', width: 30 },
+      { header: 'Parte', key: 'part', width: 10 },
+      { header: 'Valor', key: 'value', width: 80 },
+    ];
+
+    const info = {
+      Auditoría: audit.title,
+      Cliente: audit.client?.name ?? '',
+      Estado: audit.status,
+      ...(audit.generalInfo ?? {}),
+    };
+    for (const [field, rawValue] of Object.entries(info)) {
+      splitExcelText(String(rawValue ?? '')).forEach((value, index) => {
+        infoSheet.addRow({ field, part: index + 1, value });
+      });
+    }
+
+    const sectionsSheet = workbook.addWorksheet('Secciones');
+    sectionsSheet.columns = [
+      { header: 'Auditoría', key: 'audit', width: 30 },
+      { header: 'Herramienta', key: 'tool', width: 28 },
+      { header: 'Clave', key: 'key', width: 20 },
+      { header: 'Completada', key: 'completed', width: 14 },
+      { header: 'Puntaje', key: 'score', width: 12 },
+      { header: 'Campo', key: 'field', width: 24 },
+      { header: 'Parte', key: 'part', width: 10 },
+      { header: 'Valor', key: 'value', width: 80 },
+    ];
+
+    for (const section of audit.sections) {
+      const fields = [
+        { field: 'Hallazgos y recomendaciones', value: section.observations },
+        ...(section.evidenceUrls ?? []).map((value) => ({ field: 'Evidencia', value })),
+      ];
+      for (const item of fields) {
+        splitExcelText(item.value).forEach((value, index) => {
+          sectionsSheet.addRow({
+            audit: audit.title,
+            tool: section.label,
+            key: section.key,
+            completed: section.completed ? 'Sí' : 'No',
+            score: section.score ?? '',
+            field: item.field,
+            part: index + 1,
+            value,
+          });
+        });
+      }
+    }
+
+    infoSheet.getRow(1).font = { bold: true };
+    sectionsSheet.getRow(1).font = { bold: true };
+    const content = await workbook.xlsx.writeBuffer();
+    downloadFile(
+      `${exportName(audit.title)}.xlsx`,
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      content,
+    );
+  }
+
   async function handleSubmit() {
     if (!confirm('Mark this audit as complete? This cannot be undone.')) return;
     setSubmitting(true);
@@ -90,7 +155,14 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
                 onClick={exportCsv}
                 className="rounded-md border border-surface-600 px-3 py-2 text-xs font-medium text-surface-200 hover:border-gold-500 hover:text-gold-300"
               >
-                Descargar CSV (Excel)
+                Descargar CSV
+              </button>
+              <button
+                type="button"
+                onClick={exportExcel}
+                className="rounded-md border border-surface-600 px-3 py-2 text-xs font-medium text-surface-200 hover:border-gold-500 hover:text-gold-300"
+              >
+                Descargar Excel
               </button>
             </div>
           </div>
@@ -223,7 +295,21 @@ function csvCell(value: unknown) {
   return `"${safeText.replace(/"/g, '""')}"`;
 }
 
-function downloadFile(filename: string, type: string, content: string) {
+function splitExcelText(value: string) {
+  const parts: string[] = [];
+  let part = '';
+  for (const character of value) {
+    if (part.length + character.length > 32767) {
+      parts.push(part);
+      part = '';
+    }
+    part += character;
+  }
+  if (part || parts.length === 0) parts.push(part);
+  return parts;
+}
+
+function downloadFile(filename: string, type: string, content: BlobPart) {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement('a');
   link.href = url;

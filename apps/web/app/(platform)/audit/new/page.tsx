@@ -3,15 +3,16 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { clientsApi, projectsApi, type Client, type Project } from '../../../../lib/crm-api';
 import { auditApi } from '../../../../lib/audit-api';
 
 export default function NewAuditPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [title, setTitle] = useState('');
-  const [clientId, setClientId] = useState('');
+  const [clientId, setClientId] = useState(searchParams.get('clientId') ?? '');
   const [projectId, setProjectId] = useState('');
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [industry, setIndustry] = useState('');
@@ -22,6 +23,11 @@ export default function NewAuditPage() {
   const [loadingOptions, setLoadingOptions] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    const requestedClientId = searchParams.get('clientId');
+    if (requestedClientId) setClientId(requestedClientId);
+  }, [searchParams]);
 
   useEffect(() => {
     Promise.all([

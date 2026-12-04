@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { auditApi, type AuditSummary, type AuditStats } from '../../../lib/audit-api';
+import { AuditTabs } from '../../../components/audit/audit-tabs';
 
 export default function AuditPage() {
   const [audits, setAudits] = useState<AuditSummary[]>([]);
@@ -56,6 +57,8 @@ export default function AuditPage() {
           + New audit
         </Link>
       </div>
+
+      <AuditTabs active="audits" />
 
       <div className="border-b border-surface-700 px-4 py-3 sm:px-6">
         <input

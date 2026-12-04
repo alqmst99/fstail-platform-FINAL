@@ -53,15 +53,18 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
             </h2>
             <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               {[
-                { label: 'Email', value: client.email },
+                { label: 'Email', value: client.metadata?.emailUnavailable ? 'No tiene email' : client.email },
                 { label: 'Phone', value: client.phone },
-                { label: 'Website', value: client.website },
+                { label: 'Sitio / producto digital', value: client.metadata?.digitalPresenceUnavailable ? 'No tiene web/producto digital' : client.metadata?.digitalProductType || 'Sin tipo registrado' },
+                { label: 'URL', value: client.website },
+                { label: 'Industria', value: client.metadata?.industry },
+                { label: 'Auditado', value: client.metadata?.audited ? 'Sí' : 'No' },
               ].map(({ label, value }) => (
                 <div key={label}>
                   <dt className="text-xs text-surface-500">{label}</dt>
                   <dd className="mt-0.5 text-sm text-surface-100">
                     {value ? (
-                      label === 'Website' ? (
+                      label === 'URL' ? (
                         <a href={value} target="_blank" rel="noopener noreferrer"
                           className="text-gold-400 hover:text-gold-300">
                           {value}
@@ -80,6 +83,30 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
                 <dd className="mt-1 text-sm text-surface-300 whitespace-pre-wrap">{client.notes}</dd>
               </div>
             )}
+          </div>
+
+          <div className="rounded-lg border border-surface-700 bg-surface-800 p-5">
+            <h2 className="mb-4 text-sm font-medium uppercase tracking-wider text-surface-300">
+              Prospección y seguimiento
+            </h2>
+            <dl className="grid gap-4 sm:grid-cols-2">
+              {[
+                { label: 'Problema detectado', value: client.metadata?.detectedProblem },
+                { label: 'Servicio posible', value: client.metadata?.possibleService },
+                { label: 'Canal permitido', value: client.metadata?.allowedChannel },
+                { label: 'Estado', value: client.metadata?.prospectState },
+                { label: 'Próxima acción', value: client.metadata?.nextAction },
+                { label: 'Mercado', value: client.metadata?.market },
+                { label: 'Categoría', value: client.metadata?.leadCategory },
+              ].map(({ label, value }) => (
+                <div key={label}>
+                  <dt className="text-xs text-surface-500">{label}</dt>
+                  <dd className="mt-1 whitespace-pre-wrap break-words text-sm text-surface-200">
+                    {value ? String(value) : '—'}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </div>
 
           {/* Projects */}

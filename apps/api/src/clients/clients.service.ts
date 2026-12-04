@@ -44,6 +44,7 @@ export class ClientsService {
           website: true,
           status: true,
           notes: true,
+          metadata: true,
           createdAt: true,
           updatedAt: true,
           _count: { select: { projects: true, audits: true } },
@@ -98,7 +99,7 @@ export class ClientsService {
         ...dto,
         workspaceId,
         createdById: userId,
-          metadata: (dto.metadata ?? {}) as any,
+        metadata: (dto.metadata ?? {}) as any,
       },
     });
   }

@@ -11,70 +11,48 @@ export default function CrmPage() {
       <div>
         <h1 className="text-3xl font-semibold text-surface-50">CRM</h1>
         <p className="text-surface-400 mt-2">
-          Gestión de clientes y proyectos
+          Prospección comercial, seguimiento de empresas y auditorías vinculadas.
         </p>
       </div>
 
-      {/* Quick Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="rounded-2xl bg-surface-900 p-6 border border-surface-700">
-          <div className="text-sm text-surface-400">Clientes Activos</div>
-          <div className="text-4xl font-semibold text-white mt-3">24</div>
-          <div className="text-emerald-400 text-sm mt-1">+3 este mes</div>
-        </div>
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+        <Link
+          href="/audit/prospecting"
+          className="group flex flex-col rounded-3xl border border-surface-700 bg-surface-900 p-8 transition-all duration-200 hover:border-gold-500"
+        >
+          <div className="mb-4 text-2xl">🎯</div>
+          <h2 className="text-xl font-semibold text-surface-100 group-hover:text-gold-400">Prospección + auditorías</h2>
+          <p className="mt-2 flex-1 text-surface-400">
+            Importá listas Excel, investigá empresas, registrá oportunidades y abrí auditorías para cada prospecto.
+          </p>
+          <span className="mt-6 text-sm font-medium text-gold-500">Abrir prospección →</span>
+        </Link>
 
-        <div className="rounded-2xl bg-surface-900 p-6 border border-surface-700">
-          <div className="text-sm text-surface-400">Proyectos en Curso</div>
-          <div className="text-4xl font-semibold text-white mt-3">12</div>
-          <div className="text-amber-400 text-sm mt-1">2 por entregar</div>
-        </div>
-
-        <div className="rounded-2xl bg-surface-900 p-6 border border-surface-700">
-          <div className="text-sm text-surface-400">Auditorías Pendientes</div>
-          <div className="text-4xl font-semibold text-white mt-3">7</div>
-          <div className="text-surface-400 text-sm mt-1">de 31 totales</div>
-        </div>
-      </div>
-
-      {/* Navigation Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Clientes */}
         <Link
           href="/crm/clients"
-          className="group rounded-3xl bg-surface-900 p-8 border border-surface-700 hover:border-gold-500 transition-all duration-200 flex flex-col"
+          className="group flex flex-col rounded-3xl border border-surface-700 bg-surface-900 p-8 transition-all duration-200 hover:border-gold-500"
         >
-          <div className="text-2xl mb-4">👥</div>
-          <h3 className="text-xl font-semibold text-surface-100 group-hover:text-gold-400">
-            Clientes
-          </h3>
-          <p className="text-surface-400 mt-2 flex-1">
+          <div className="mb-4 text-2xl">👥</div>
+          <h2 className="text-xl font-semibold text-surface-100 group-hover:text-gold-400">Clientes y empresas</h2>
+          <p className="mt-2 flex-1 text-surface-400">
             Gestioná tus clientes, contactos y estado de relación.
           </p>
-          <div className="text-gold-500 text-sm font-medium mt-6 group-hover:translate-x-1 transition">
-            Ver todos los clientes →
-          </div>
+          <span className="mt-6 text-sm font-medium text-gold-500">Ver empresas →</span>
         </Link>
 
         {/* Proyectos */}
         <Link
           href="/crm/projects"
-          className="group rounded-3xl bg-surface-900 p-8 border border-surface-700 hover:border-gold-500 transition-all duration-200 flex flex-col"
+          className="group flex flex-col rounded-3xl border border-surface-700 bg-surface-900 p-8 transition-all duration-200 hover:border-gold-500"
         >
-          <div className="text-2xl mb-4">📂</div>
-          <h3 className="text-xl font-semibold text-surface-100 group-hover:text-gold-400">
-            Proyectos
-          </h3>
-          <p className="text-surface-400 mt-2 flex-1">
+          <div className="mb-4 text-2xl">📂</div>
+          <h2 className="text-xl font-semibold text-surface-100 group-hover:text-gold-400">Proyectos</h2>
+          <p className="mt-2 flex-1 text-surface-400">
             Seguimiento de proyectos activos y entregables.
           </p>
-          <div className="text-gold-500 text-sm font-medium mt-6 group-hover:translate-x-1 transition">
-            Ver todos los proyectos →
-          </div>
+          <span className="mt-6 text-sm font-medium text-gold-500">Ver proyectos →</span>
         </Link>
-      </div>
-
-      <div className="text-center text-surface-500 text-sm pt-8">
-        Más funcionalidades de CRM (oportunidades, pipeline, etc.) vendrán en próximas fases.
       </div>
     </div>
   );

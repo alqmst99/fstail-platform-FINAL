@@ -7,6 +7,21 @@ import { request } from './api';
 type ClientStatus = 'LEAD' | 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
 type ProjectStatus = 'ACTIVE' | 'COMPLETED' | 'ON_HOLD' | 'CANCELLED';
 
+export interface ProspectMetadata extends Record<string, unknown> {
+  emailUnavailable?: boolean;
+  digitalPresenceUnavailable?: boolean;
+  digitalProductType?: string;
+  audited?: boolean;
+  industry?: string;
+  detectedProblem?: string;
+  possibleService?: string;
+  allowedChannel?: string;
+  prospectState?: string;
+  nextAction?: string;
+  market?: string;
+  leadCategory?: string;
+}
+
 export interface Client {
   id: string;
   name: string;
@@ -15,6 +30,7 @@ export interface Client {
   website: string | null;
   status: ClientStatus;
   notes: string | null;
+  metadata: ProspectMetadata;
   createdAt: string;
   updatedAt: string;
   _count: { projects: number; audits: number };
@@ -83,18 +99,19 @@ export const clientsApi = {
 
   get: (id: string) => api<ClientDetail>(`/clients/${id}`),
 
-  create: (data: { name: string; email?: string; phone?: string; website?: string; status?: ClientStatus; notes?: string }) =>
+  create: (data: { name: string; email?: string; phone?: string; website?: string; status?: ClientStatus; notes?: string; metadata?: ProspectMetadata }) =>
     api<Client>('/clients', { method: 'POST', body: data }),
 
   update: (
     id: string,
     data: Partial<{
       name: string;
-      email?: string;
-      phone?: string;
-      website?: string;
+      email?: string | null;
+      phone?: string | null;
+      website?: string | null;
       status?: ClientStatus;
-      notes?: string;
+      notes?: string | null;
+      metadata?: ProspectMetadata;
     }>
   ) =>
     api<Client>(`/clients/${id}`, {
