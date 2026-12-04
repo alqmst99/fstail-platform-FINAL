@@ -4,6 +4,7 @@ import {
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { paginate } from '../common/dto/pagination.dto';
 import type { CreateClientDto, UpdateClientDto, QueryClientsDto } from './dto/client.dto';
@@ -107,11 +108,25 @@ export class ClientsService {
   // ── Update ────────────────────────────────────────────────────────
 
   async update(id: string, dto: UpdateClientDto, workspaceId: string) {
-    await this.assertExists(id, workspaceId);
+    const existing = await this.prisma.client.findFirst({
+      where: { id, workspaceId, deletedAt: null },
+      select: { id: true, metadata: true },
+    });
+    if (!existing) throw new NotFoundException(`Client ${id} not found`);
+
+    const currentMetadata =
+      existing.metadata !== null &&
+      typeof existing.metadata === 'object' &&
+      !Array.isArray(existing.metadata)
+        ? existing.metadata
+        : {};
+    const metadata = dto.metadata === undefined
+      ? undefined
+      : { ...currentMetadata, ...dto.metadata } as Prisma.InputJsonObject;
 
     return this.prisma.client.update({
       where: { id },
-      data: dto as any,
+      data: { ...dto, ...(metadata ? { metadata } : {}) } as any,
     });
   }
 

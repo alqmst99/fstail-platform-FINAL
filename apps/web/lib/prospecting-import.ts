@@ -1,5 +1,5 @@
 import type * as ExcelJS from 'exceljs';
-import type { ProspectMetadata } from './crm-api';
+import type { ProspectHighlight, ProspectMetadata } from './crm-api';
 
 export interface ImportedProspect {
   name: string;
@@ -15,6 +15,13 @@ export interface ProspectWorkbookImport {
   skippedRows: number;
   referenceLinks: string[];
 }
+
+const EXCEL_HIGHLIGHT_COLORS: Record<string, ProspectHighlight> = {
+  FF00FF00: 'green',
+  FFF1C232: 'yellow',
+  FF6FA8DC: 'blue',
+  FFFFFFFF: 'white',
+};
 
 function normalizeHeader(value: string) {
   return value
@@ -136,6 +143,10 @@ export async function parseProspectingWorkbook(buffer: ArrayBuffer): Promise<Pro
       const categoryEntry = [...row.entries()].find(([header, value]) =>
         header.startsWith('unnamed') && /^(target|alternative|reference)$/i.test(value),
       );
+      const excelHighlight = excelRow.getCell(companyColumn).fill;
+      const highlightColor = excelHighlight?.type === 'pattern'
+        ? EXCEL_HIGHLIGHT_COLORS[excelHighlight.fgColor?.argb?.toUpperCase() ?? '']
+        : undefined;
 
       prospects.push({
         name,
@@ -154,6 +165,7 @@ export async function parseProspectingWorkbook(buffer: ArrayBuffer): Promise<Pro
           prospectState: findValue(row, 'Estado', 'Status'),
           nextAction: findValue(row, 'Próxima acción', 'Proxima accion', 'Next action'),
           market: sheet.name.trim(),
+          ...(highlightColor ? { highlightColor } : {}),
           ...(categoryEntry ? { leadCategory: categoryEntry[1] } : {}),
         },
       });

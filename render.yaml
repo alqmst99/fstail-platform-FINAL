@@ -4,7 +4,7 @@ services:
     env: node
     plan: free
     buildCommand: npm install --legacy-peer-deps --include=dev --ignore-scripts && npx prisma@5.22.0 generate --schema=prisma/schema.prisma && cd apps/api && npx nest build
-startCommand: cd apps/api && node dist/main
+    startCommand: cd apps/api && node dist/main
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV

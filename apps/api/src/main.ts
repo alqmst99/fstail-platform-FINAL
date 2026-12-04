@@ -79,7 +79,7 @@ async function bootstrap() {
   );
 
   // ── API Prefix ──────────────────────────────────────────────────────
-  app.setGlobalPrefix('api', { exclude: ['/health'] });
+  app.setGlobalPrefix('api', { exclude: ['/health', '/'] });
 
   // ── Swagger (dev only) ──────────────────────────────────────────────
   if (nodeEnv !== 'production') {

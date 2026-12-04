@@ -7,6 +7,8 @@ import { request } from './api';
 type ClientStatus = 'LEAD' | 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
 type ProjectStatus = 'ACTIVE' | 'COMPLETED' | 'ON_HOLD' | 'CANCELLED';
 
+export type ProspectHighlight = 'none' | 'green' | 'yellow' | 'blue' | 'white';
+
 export interface ProspectMetadata extends Record<string, unknown> {
   emailUnavailable?: boolean;
   digitalPresenceUnavailable?: boolean;
@@ -20,6 +22,7 @@ export interface ProspectMetadata extends Record<string, unknown> {
   nextAction?: string;
   market?: string;
   leadCategory?: string;
+  highlightColor?: ProspectHighlight;
 }
 
 export interface Client {
