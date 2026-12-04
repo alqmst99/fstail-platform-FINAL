@@ -24,6 +24,14 @@ function normalizeHeader(value: string) {
     .replace(/[^a-z0-9]/g, '');
 }
 
+function normalizeName(value: string) {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLocaleLowerCase();
+}
+
 function cellText(value: ExcelJS.CellValue | null | undefined) {
   if (value === null || value === undefined) return '';
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
@@ -111,7 +119,7 @@ export async function parseProspectingWorkbook(buffer: ArrayBuffer): Promise<Pro
         continue;
       }
 
-      const nameKey = name.toLocaleLowerCase();
+      const nameKey = normalizeName(name);
       if (seenNames.has(nameKey)) {
         skippedRows += 1;
         continue;
