@@ -20,6 +20,36 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
 
   const isDone = audit.status === 'DONE' || audit.status === 'ARCHIVED';
 
+  function exportJson() {
+    downloadFile(
+      `${exportName(audit.title)}.json`,
+      'application/json;charset=utf-8',
+      JSON.stringify(audit, null, 2),
+    );
+  }
+
+  function exportCsv() {
+    const info = audit.generalInfo ?? {};
+    const rows = [
+      ['Auditoría', 'Cliente', 'Sitio web', 'Industria', 'Objetivo', 'Contexto', 'Herramienta', 'Completada', 'Puntaje', 'Hallazgos y recomendaciones', 'Evidencias'],
+      ...audit.sections.map((section) => [
+        audit.title,
+        audit.client?.name ?? '',
+        info.websiteUrl ?? '',
+        info.industry ?? '',
+        info.objective ?? '',
+        info.context ?? '',
+        section.label,
+        section.completed ? 'Sí' : 'No',
+        section.score ?? '',
+        section.observations,
+        (section.evidenceUrls ?? []).join('\n'),
+      ]),
+    ];
+    const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(';')).join('\r\n')}`;
+    downloadFile(`${exportName(audit.title)}.csv`, 'text/csv;charset=utf-8', csv);
+  }
+
   async function handleSubmit() {
     if (!confirm('Mark this audit as complete? This cannot be undone.')) return;
     setSubmitting(true);
@@ -39,6 +69,31 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
       {/* Left — sections */}
       <div className="flex-1 overflow-auto p-6">
         <div className="mx-auto max-w-2xl space-y-6">
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-surface-100">Auditoría web</h2>
+              <p className="mt-1 text-xs text-surface-500">
+                Exportá los datos completos para compartirlos o trabajarlos en otra herramienta.
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={exportJson}
+                className="rounded-md border border-surface-600 px-3 py-2 text-xs font-medium text-surface-200 hover:border-gold-500 hover:text-gold-300"
+              >
+                Descargar JSON
+              </button>
+              <button
+                type="button"
+                onClick={exportCsv}
+                className="rounded-md border border-surface-600 px-3 py-2 text-xs font-medium text-surface-200 hover:border-gold-500 hover:text-gold-300"
+              >
+                Descargar CSV (Excel)
+              </button>
+            </div>
+          </div>
 
           <details className="rounded-lg border border-gold-500/30 bg-gold-500/5 px-5 py-4 text-sm text-surface-300">
             <summary className="cursor-pointer font-semibold text-gold-400">Guía rápida para auditar en español</summary>
@@ -63,7 +118,7 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
                   v ? (
                     <div key={k}>
                       <dt className="text-xs text-surface-500 capitalize">{k.replace(/([A-Z])/g, ' $1')}</dt>
-                      <dd className="text-sm text-surface-200">{v as string}</dd>
+                      <dd className="whitespace-pre-wrap break-words text-sm text-surface-200">{v as string}</dd>
                     </div>
                   ) : null
                 ))}
@@ -150,4 +205,29 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
       </aside>
     </div>
   );
+}
+
+function exportName(title: string) {
+  const safeTitle = title
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .toLowerCase();
+  return `auditoria-${safeTitle || 'web'}`;
+}
+
+function csvCell(value: unknown) {
+  const text = String(value ?? '');
+  const safeText = /^[\s]*[=+\-@]/.test(text) ? `'${text}` : text;
+  return `"${safeText.replace(/"/g, '""')}"`;
+}
+
+function downloadFile(filename: string, type: string, content: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

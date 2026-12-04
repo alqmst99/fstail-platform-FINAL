@@ -1,20 +1,15 @@
 // apps/web/app/(platform)/audit/[id]/page.tsx
 // Server component shell — fetches audit, renders client section editor.
 
-import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { StatusBadge } from '../../../../components/ui/status-badge';
 import { AuditDetailClient } from '../../../../components/audit/audit-detail-client';
 import type { Metadata } from 'next';
+import { serverApiFetch } from '../../../../lib/server-api';
 
 async function fetchAudit(id: string) {
-  const token = cookies().get('accessToken')?.value;
-  const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
-  const res = await fetch(`${API}/api/audits/${id}`, {
-    headers: { Cookie: `accessToken=${token}` },
-    cache: 'no-store',
-  });
+  const res = await serverApiFetch(`/audits/${id}`);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error('Failed to load audit');
   return res.json();

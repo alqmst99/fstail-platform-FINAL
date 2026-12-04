@@ -5,26 +5,10 @@
 // - In Electron: key is stored via safeStorage IPC (OS keychain, Phase 9)
 
 import { useState, useEffect, FormEvent } from 'react';
-import { userPreferencesApi } from '../../../../lib/api';
-
-const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+import { request, userPreferencesApi } from '../../../../lib/api';
 
 // Check if we're running inside Electron
 const isElectron = typeof window !== 'undefined' && !!(window as any).electron;
-
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API}/api${path}`, {
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    ...init,
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error((err as any).message ?? res.statusText);
-  }
-  if (res.status === 204) return undefined as T;
-  return res.json();
-}
 
 export default function IntegrationsPage() {
   return (
@@ -113,7 +97,7 @@ function GroqSection() {
       });
     } else {
       // Server-side: check if GROQ_API_KEY env var is configured
-      apiFetch<{ configured: boolean }>('/settings/groq/status')
+      request<{ configured: boolean }>('/settings/groq/status')
         .then((r) => setHasKey(r.configured))
         .catch(() => setHasKey(false));
     }
@@ -136,9 +120,9 @@ function GroqSection() {
         await (window as any).electron.apiKey.save(apiKey);
       } else {
         // Web path — send to server (never stored client-side)
-        await apiFetch('/settings/groq/key', {
+        await request('/settings/groq/key', {
           method: 'POST',
-          body: JSON.stringify({ apiKey }),
+          body: { apiKey },
         });
       }
       setHasKey(true);
@@ -158,7 +142,7 @@ function GroqSection() {
       if (isElectron) {
         await (window as any).electron.apiKey.delete();
       } else {
-        await apiFetch('/settings/groq/key', { method: 'DELETE' });
+        await request('/settings/groq/key', { method: 'DELETE' });
       }
       setHasKey(false);
     } catch (err: any) {

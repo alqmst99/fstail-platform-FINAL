@@ -2,6 +2,7 @@
 // apps/web/app/(platform)/settings/team/page.tsx
 
 import { useState, useEffect, FormEvent } from 'react';
+import { request } from '../../../../lib/api';
 
 interface Member {
   id: string;
@@ -13,22 +14,7 @@ interface Member {
   createdAt: string;
 }
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 const ROLES = ['ANALYST', 'ADMIN', 'CLIENT'] as const;
-
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API}/api${path}`, {
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    ...init,
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error((err as any).message ?? res.statusText);
-  }
-  if (res.status === 204) return undefined as T;
-  return res.json();
-}
 
 export default function TeamSettingsPage() {
   const [members, setMembers] = useState<Member[]>([]);
@@ -37,8 +23,8 @@ export default function TeamSettingsPage() {
 
   async function loadMembers() {
     const [membersData, meData] = await Promise.all([
-      apiFetch<{ data: Member[] }>('/users'),
-      apiFetch<{ id: string; role: string }>('/auth/me'),
+      request<{ data: Member[] }>('/users'),
+      request<{ id: string; role: string }>('/auth/me'),
     ]);
     setMembers(membersData.data);
     setMe(meData);
@@ -52,9 +38,9 @@ export default function TeamSettingsPage() {
 
   async function handleRoleChange(userId: string, role: string) {
     try {
-      await apiFetch(`/users/${userId}/role`, {
+      await request(`/users/${userId}/role`, {
         method: 'PATCH',
-        body: JSON.stringify({ role }),
+        body: { role },
       });
       await loadMembers();
     } catch (err: any) {
@@ -65,7 +51,7 @@ export default function TeamSettingsPage() {
   async function handleDeactivate(userId: string, displayName: string) {
     if (!confirm(`Deactivate ${displayName}? They will be logged out immediately.`)) return;
     try {
-      await apiFetch(`/users/${userId}`, { method: 'DELETE' });
+      await request(`/users/${userId}`, { method: 'DELETE' });
       await loadMembers();
     } catch (err: any) {
       alert(err.message ?? 'Failed to deactivate user');
@@ -160,9 +146,9 @@ function InviteForm({ onInvited }: { onInvited: () => void }) {
     setError('');
     setSuccess(false);
     try {
-      await apiFetch('/users/invite', {
+      await request('/users/invite', {
         method: 'POST',
-        body: JSON.stringify(form),
+        body: form,
       });
       setForm({ email: '', displayName: '', role: 'ANALYST' });
       setSuccess(true);

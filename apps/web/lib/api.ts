@@ -5,7 +5,7 @@
 
 import type { ApiError } from '@fstail/types';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+const API_PREFIX = '/api';
 let refreshPromise: Promise<boolean> | null = null;
 
 export class ApiClientError extends Error {
@@ -28,7 +28,7 @@ type RequestOptions = Omit<RequestInit, 'body'> & {
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { body, skipRefresh, redirectOnUnauthorized = true, ...fetchOptions } = options;
 
-  const res = await fetch(`${API_URL}/api${path}`, {
+  const res = await fetch(`${API_PREFIX}${path}`, {
     ...fetchOptions,
     credentials: 'include', // sends HttpOnly cookies automatically
     headers: {
@@ -42,8 +42,6 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   if (res.status === 401 && !skipRefresh) {
     const refreshed = await tryRefresh();
     if (refreshed) {
-      // Dar tiempo al browser a aplicar Set-Cookie cross-origin
-      await new Promise((r) => setTimeout(r, 80));
       return request<T>(path, { ...options, skipRefresh: true });
     }
     // Refresh failed — redirect to login
@@ -71,17 +69,18 @@ async function tryRefresh(): Promise<boolean> {
   if (refreshPromise) return refreshPromise;
 
   refreshPromise = (async () => {
-  try {
-    const res = await fetch(`${API_URL}/api/auth/refresh`, {
-      method: 'POST',
-      credentials: 'include',
-    });
-    return res.ok;
-  } catch {
-    return false;
-  } finally {
-    refreshPromise = null;
-  }
+    try {
+      const res = await fetch(`${API_PREFIX}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      return res.ok;
+    } catch {
+      return false;
+    } finally {
+      refreshPromise = null;
+    }
   })();
 
   return refreshPromise;

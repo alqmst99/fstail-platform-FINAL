@@ -1,5 +1,5 @@
 // apps/web/lib/radar-api.ts
-const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+import { request } from './api';
 
 export type Framework = 'AIDA' | 'PAS' | 'BAB';
 export type Difficulty = 'EASY' | 'MEDIUM' | 'HARD';
@@ -101,21 +101,11 @@ type ApiInit = {
 };
 
 async function api<T>(path: string, init?: ApiInit): Promise<T> {
-  const res = await fetch(`${API}/api${path}`, {
-    credentials: 'include',
+  return request<T>(path, {
     method: init?.method,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers as Record<string, string> | undefined),
-    },
-    body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
+    headers: init?.headers,
+    body: init?.body,
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error((err as any).message ?? res.statusText);
-  }
-  if (res.status === 204) return undefined as T;
-  return res.json();
 }
 
 export const radarApi = {

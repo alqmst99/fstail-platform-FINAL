@@ -18,27 +18,17 @@ import type {
   QueryAuditsDto,
 } from './dto/audit.dto';
 
-// Default section template used when no templateId is specified
+// Default tool checklist inspired by the Web Audit System workflow.
 const DEFAULT_SECTIONS = [
-  { key: 'firstImpression', label: 'Primera impresión', weight: 5 },
-  { key: 'header',          label: 'Header & Hero', weight: 5 },
-  { key: 'home',            label: 'Home', weight: 5 },
-  { key: 'about',           label: 'About', weight: 4 },
-  { key: 'services',        label: 'Servicios', weight: 6 },
-  { key: 'portfolio',       label: 'Portfolio', weight: 5 },
-  { key: 'testimonials',    label: 'Testimonios', weight: 4 },
-  { key: 'faq',             label: 'FAQ', weight: 3 },
-  { key: 'blog',            label: 'Blog', weight: 3 },
-  { key: 'contact',         label: 'Contacto', weight: 6 },
-  { key: 'footer',          label: 'Footer', weight: 3 },
-  { key: 'responsive',      label: 'Responsive', weight: 6 },
-  { key: 'performance',     label: 'Performance', weight: 10 },
-  { key: 'seo',             label: 'SEO & Visibility', weight: 10 },
-  { key: 'accessibility',   label: 'Accesibilidad', weight: 8 },
-  { key: 'security',        label: 'Seguridad', weight: 8 },
-  { key: 'ux',              label: 'UX', weight: 6 },
-  { key: 'conversion',      label: 'Conversión', weight: 8 },
-  { key: 'content',         label: 'Contenido', weight: 8 },
+  { key: 'builtwith', label: 'BuiltWith — Stack y tecnologías', weight: 10 },
+  { key: 'whois', label: 'Whois — Dominio', weight: 5 },
+  { key: 'ssl', label: 'SSL Checker — Seguridad básica', weight: 10 },
+  { key: 'securityHeaders', label: 'Security Headers — Seguridad', weight: 10 },
+  { key: 'siteCheck', label: 'Sucuri SiteCheck — Malware', weight: 10 },
+  { key: 'performance', label: 'PageSpeed Insights — Performance', weight: 15 },
+  { key: 'technicalSeo', label: 'Screaming Frog — SEO técnico', weight: 15 },
+  { key: 'accessibility', label: 'WAVE — Accesibilidad', weight: 10 },
+  { key: 'uxConversion', label: 'Revisión manual — UX y conversión', weight: 15 },
 ];
 
 @Injectable()
@@ -147,6 +137,7 @@ export class AuditService {
       label:        s.label,
       weight:       s.weight,
       enabled:      true,
+      completed:    false,
       score:        null,
       observations: '',
       evidenceUrls: [],

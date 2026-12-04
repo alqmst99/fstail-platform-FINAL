@@ -2,6 +2,7 @@
 // apps/web/app/(platform)/settings/workspace/page.tsx
 
 import { useState, useEffect, FormEvent } from 'react';
+import { request } from '../../../../lib/api';
 
 interface Workspace {
   id: string;
@@ -20,21 +21,6 @@ interface Stats {
   last30Days: { audits: number; radarScans: number };
 }
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
-
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API}/api${path}`, {
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    ...init,
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error((err as any).message ?? res.statusText);
-  }
-  return res.json();
-}
-
 export default function WorkspaceSettingsPage() {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
@@ -42,8 +28,8 @@ export default function WorkspaceSettingsPage() {
 
   useEffect(() => {
     Promise.all([
-      apiFetch<Workspace>('/workspaces/me'),
-      apiFetch<Stats>('/workspaces/me/stats'),
+      request<Workspace>('/workspaces/me'),
+      request<Stats>('/workspaces/me/stats'),
     ]).then(([ws, st]) => {
       setWorkspace(ws);
       setStats(st);
@@ -111,9 +97,9 @@ function WorkspaceForm({
     setError('');
     setSuccess(false);
     try {
-      const updated = await apiFetch<Workspace>('/workspaces/me', {
+      const updated = await request<Workspace>('/workspaces/me', {
         method: 'PATCH',
-        body: JSON.stringify({ name, slug }),
+        body: { name, slug },
       });
       onUpdate(updated);
       setSuccess(true);
@@ -219,9 +205,9 @@ function TransferOwnershipForm({ workspaceId }: { workspaceId: string }) {
     setSaving(true);
     setError('');
     try {
-      const result = await apiFetch<{ message: string }>('/workspaces/me/transfer', {
+      const result = await request<{ message: string }>('/workspaces/me/transfer', {
         method: 'POST',
-        body: JSON.stringify({ newOwnerId }),
+        body: { newOwnerId },
       });
       setSuccess(result.message);
       setNewOwnerId('');

@@ -10,6 +10,7 @@ export interface ScoredSection {
   key: string;
   label?: string;
   enabled?: boolean;
+  completed?: boolean;
   score: number | null;
   weight?: number; // percentage 0-100; if omitted, equal weight assumed
   observations?: string;
@@ -128,6 +129,7 @@ export function mergeSections(
         key: update.key,
         label: update.label ?? 'Otras secciones',
         enabled: update.enabled !== false,
+        completed: update.completed ?? false,
         score: update.score ?? null,
         weight: update.weight ?? 0,
         observations: update.observations ?? '',

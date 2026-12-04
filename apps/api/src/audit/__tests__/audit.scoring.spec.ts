@@ -143,6 +143,14 @@ describe('mergeSections', () => {
     expect(result[1]!.observations).toBe('Good meta tags'); // preserved
   });
 
+  it('stores checklist completion independently from score', () => {
+    const result = mergeSections(existing, [
+      { key: 'performance', completed: true },
+    ]);
+    expect(result[0]!.completed).toBe(true);
+    expect(result[0]!.score).toBeNull();
+  });
+
   it('ignores updates for keys not in existing sections', () => {
     const result = mergeSections(existing, [
       { key: 'nonexistent', score: 5 },

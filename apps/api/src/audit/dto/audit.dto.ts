@@ -38,6 +38,11 @@ export class AuditSectionDto {
   @IsBoolean()
   enabled?: boolean;
 
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  completed?: boolean;
+
   @ApiProperty({ example: 7, minimum: 0, maximum: 10 })
   @IsOptional()
   @IsInt()
@@ -48,7 +53,7 @@ export class AuditSectionDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
-  @MaxLength(5000)
+  @MaxLength(50000)
   observations?: string;
 
   @ApiPropertyOptional({ type: [String] })
@@ -76,13 +81,13 @@ export class AuditGeneralInfoDto {
   @ApiPropertyOptional({ example: 'Improve conversion rate and Core Web Vitals' })
   @IsOptional()
   @IsString()
-  @MaxLength(2000)
+  @MaxLength(50000)
   objective?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
-  @MaxLength(2000)
+  @MaxLength(50000)
   context?: string;
 }
 

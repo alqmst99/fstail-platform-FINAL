@@ -5,6 +5,7 @@ import { useState, useEffect, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { reportsApi } from '../../../../lib/reports-api';
+import { request } from '../../../../lib/api';
 
 interface AuditOption {
   id: string;
@@ -25,11 +26,7 @@ export default function NewReportPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    fetch(
-      `${process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001'}/api/audits?pageSize=100&status=DONE`,
-      { credentials: 'include' },
-    )
-      .then((r) => r.json())
+    request<{ data: AuditOption[] }>('/audits?pageSize=100&status=DONE')
       .then((data) => {
         setAudits(data.data ?? []);
         setLoadingAudits(false);

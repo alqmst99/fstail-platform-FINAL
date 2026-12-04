@@ -1,17 +1,12 @@
 // apps/web/app/(platform)/reports/[id]/page.tsx
-import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { ReportDetailClient } from '../../../../components/reports/report-detail-client';
 import type { Metadata } from 'next';
+import { serverApiFetch } from '../../../../lib/server-api';
 
 async function fetchReport(id: string) {
-  const token = cookies().get('accessToken')?.value;
-  const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
-  const res = await fetch(`${API}/api/reports/${id}`, {
-    headers: { Cookie: `accessToken=${token}` },
-    cache: 'no-store',
-  });
+  const res = await serverApiFetch(`/reports/${id}`);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error('Failed to load report');
   return res.json();

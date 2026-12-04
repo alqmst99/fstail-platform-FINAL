@@ -9,6 +9,7 @@ export interface AuditSection {
   label: string;
   weight: number;
   enabled: boolean;
+  completed?: boolean;
   score: number | null;
   observations: string;
   evidenceUrls: string[];
@@ -27,6 +28,7 @@ export type AuditSectionUpdate = {
   key: string;
   label?: string;
   enabled: boolean;
+  completed: boolean;
   score: number | null;
   observations: string;
   evidenceUrls: string[];

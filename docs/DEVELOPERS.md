@@ -10,6 +10,8 @@ El monorepo usa npm workspaces y Turbo:
 - `packages/types`: contratos TypeScript compartidos.
 - `prisma`: schema, migraciones y seed del monorepo.
 
+En web, configurá `NEXT_PUBLIC_API_URL` con el origen de NestJS (con o sin el sufijo `/api`). El navegador llama a `/api` en el mismo origen de Next.js y el rewrite lo envía a NestJS; no cambies los clientes autenticados a llamadas directas al host de la API, porque las cookies HttpOnly de sesión deben quedar disponibles para el renderizado del servidor. Después de desplegar este cambio, cada usuario debe iniciar sesión una vez para crear las cookies en el origen web.
+
 ## Instalación local
 
 ```powershell
@@ -64,14 +66,16 @@ La pantalla `/applications/analytics` sincroniza el historial de Freelancer y mu
 
 ## Auditorías: procedimiento completo
 
-1. Crear la auditoría desde `/audit/new`, asociarla al cliente/proyecto y completar la información general.
-2. Para cada sección, registrar score de 0 a 10, observaciones concretas y URLs de evidencia.
-3. Capturar evidencia reproducible: URL completa, fecha/hora, viewport, dispositivo/navegador y estado de login si corresponde. No capturar contraseñas, tokens ni datos personales innecesarios.
-4. Guardar capturas con una convención estable, por ejemplo `cliente/proyecto/AAAA-MM-DD/seccion-01-home.png`, y subirlas al almacenamiento definido por el equipo. Guardar la URL resultante en `evidenceUrls`.
-5. Para problemas visuales, incluir captura de escritorio y móvil. Para problemas técnicos, adjuntar Lighthouse/PageSpeed, consola, headers relevantes o prueba de accesibilidad.
-6. Describir impacto, evidencia y recomendación por separado. Una observación útil responde: qué falla, a quién afecta, cómo se reproduce y qué cambio lo corrige.
-7. Enviar la auditoría solo cuando las secciones revisadas tengan score. El sistema calcula el score ponderado y luego bloquea la edición al pasar a `DONE`.
-8. Archivar auditorías terminadas cuando ya no requieran seguimiento. No borrar evidencia: conservar la auditoría y sus URLs para comparar futuras revisiones.
+1. Crear la auditoría desde `/audit/new`, asociarla al cliente/proyecto y completar sitio web, industria, objetivo y contexto.
+2. Seguir el checklist de BuiltWith, Whois, SSL Checker, Security Headers, Sucuri SiteCheck, PageSpeed Insights, Screaming Frog, WAVE y revisión manual de UX/conversión.
+3. En cada herramienta, marcar la revisión como completada, registrar score de 0 a 10, observaciones concretas y URLs de evidencia. Los campos de texto aceptan hasta 50.000 caracteres.
+4. Capturar evidencia reproducible: URL completa, fecha/hora, viewport, dispositivo/navegador y estado de login si corresponde. No capturar contraseñas, tokens ni datos personales innecesarios.
+5. Guardar capturas con una convención estable, por ejemplo `cliente/proyecto/AAAA-MM-DD/seccion-01-home.png`, y subirlas al almacenamiento definido por el equipo. Guardar la URL resultante en `evidenceUrls`.
+6. Para problemas visuales, incluir captura de escritorio y móvil. Para problemas técnicos, adjuntar Lighthouse/PageSpeed, consola, headers relevantes o prueba de accesibilidad.
+7. Describir impacto, evidencia y recomendación por separado. Una observación útil responde: qué falla, a quién afecta, cómo se reproduce y qué cambio lo corrige.
+8. Exportar el registro completo desde el detalle como JSON o CSV compatible con Excel.
+9. Enviar la auditoría solo cuando las secciones revisadas tengan score. El sistema calcula el score ponderado y luego bloquea la edición al pasar a `DONE`.
+10. Archivar auditorías terminadas cuando ya no requieran seguimiento. No borrar evidencia: conservar la auditoría y sus URLs para comparar futuras revisiones.
 
 ### Checklist técnico recomendado
 
