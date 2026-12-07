@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { clientsApi, type Client, type ProspectMetadata } from '../../lib/crm-api';
+import { SERVICE_PACKAGES, formatUsd, getReferenceRange } from '../../lib/prospect-pricing';
 
 const STATUS_OPTIONS = [
   { value: 'LEAD', label: 'Prospecto' },
@@ -21,6 +22,86 @@ const PRODUCT_TYPES = [
   'Otro',
 ];
 
+const INDUSTRIES = [
+  'Contadores e impuestos',
+  'Abogados (PYME/corporativo)',
+  'Consultoras RR. HH.',
+  'Seguros (agencias)',
+  'MedSpas / estética',
+  'Dentistas',
+  'Fisioterapia',
+  'Quiroprácticos',
+  'Veterinarias',
+  'Gimnasios / estudios',
+  'Roofing',
+  'HVAC',
+  'Plomería / electricistas',
+  'Remodelación / general contractors',
+  'Paisajismo',
+  'Piscinas',
+  'Energía solar',
+  'Control de plagas',
+  'Limpieza comercial',
+  'Mudanzas',
+  'Self-storage',
+  'Inmobiliarias',
+  'Inspectores de vivienda',
+  'Hoteles boutique / turismo',
+  'Wedding planners / venues',
+  'Academias / educación privada',
+  'Guarderías',
+  'Retail local',
+  'Gastronomía / food trucks',
+  'Logística / 3PL',
+  'Proveedores industriales',
+  'Talleres / auto repair',
+];
+
+const COUNTRIES = [
+  'Argentina',
+  'Bolivia',
+  'Chile',
+  'Colombia',
+  'Costa Rica',
+  'Cuba',
+  'Ecuador',
+  'El Salvador',
+  'Estados Unidos',
+  'Guatemala',
+  'Honduras',
+  'México',
+  'Nicaragua',
+  'Panamá',
+  'Paraguay',
+  'Perú',
+  'República Dominicana',
+  'Uruguay',
+  'Venezuela',
+  'Otro país',
+];
+
+const REGIONS_BY_COUNTRY: Record<string, string[]> = {
+  Argentina: ['Buenos Aires', 'Catamarca', 'Chaco', 'Chubut', 'Ciudad Autónoma de Buenos Aires', 'Córdoba', 'Corrientes', 'Entre Ríos', 'Formosa', 'Jujuy', 'La Pampa', 'La Rioja', 'Mendoza', 'Misiones', 'Neuquén', 'Río Negro', 'Salta', 'San Juan', 'San Luis', 'Santa Cruz', 'Santa Fe', 'Santiago del Estero', 'Tierra del Fuego', 'Tucumán'],
+  Bolivia: ['Beni', 'Chuquisaca', 'Cochabamba', 'La Paz', 'Oruro', 'Pando', 'Potosí', 'Santa Cruz', 'Tarija'],
+  Chile: ['Arica y Parinacota', 'Tarapacá', 'Antofagasta', 'Atacama', 'Coquimbo', 'Valparaíso', 'Metropolitana de Santiago', 'O’Higgins', 'Maule', 'Ñuble', 'Biobío', 'La Araucanía', 'Los Ríos', 'Los Lagos', 'Aysén', 'Magallanes'],
+  Colombia: ['Amazonas', 'Antioquia', 'Arauca', 'Atlántico', 'Bogotá D.C.', 'Bolívar', 'Boyacá', 'Caldas', 'Caquetá', 'Casanare', 'Cauca', 'Cesar', 'Chocó', 'Córdoba', 'Cundinamarca', 'Guainía', 'Guaviare', 'Huila', 'La Guajira', 'Magdalena', 'Meta', 'Nariño', 'Norte de Santander', 'Putumayo', 'Quindío', 'Risaralda', 'San Andrés y Providencia', 'Santander', 'Sucre', 'Tolima', 'Valle del Cauca', 'Vaupés', 'Vichada'],
+  'Costa Rica': ['Alajuela', 'Cartago', 'Guanacaste', 'Heredia', 'Limón', 'Puntarenas', 'San José'],
+  Cuba: ['Artemisa', 'Camagüey', 'Ciego de Ávila', 'Cienfuegos', 'Granma', 'Guantánamo', 'Holguín', 'La Habana', 'Las Tunas', 'Matanzas', 'Mayabeque', 'Pinar del Río', 'Sancti Spíritus', 'Santiago de Cuba', 'Villa Clara', 'Isla de la Juventud'],
+  Ecuador: ['Azuay', 'Bolívar', 'Cañar', 'Carchi', 'Chimborazo', 'Cotopaxi', 'El Oro', 'Esmeraldas', 'Galápagos', 'Guayas', 'Imbabura', 'Loja', 'Los Ríos', 'Manabí', 'Morona Santiago', 'Napo', 'Orellana', 'Pastaza', 'Pichincha', 'Santa Elena', 'Santo Domingo de los Tsáchilas', 'Sucumbíos', 'Tungurahua', 'Zamora Chinchipe'],
+  'El Salvador': ['Ahuachapán', 'Cabañas', 'Chalatenango', 'Cuscatlán', 'La Libertad', 'La Paz', 'La Unión', 'Morazán', 'San Miguel', 'San Salvador', 'San Vicente', 'Santa Ana', 'Sonsonate', 'Usulután'],
+  'Estados Unidos': ['Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Colorado', 'Connecticut', 'Delaware', 'Florida', 'Georgia', 'Hawái', 'Idaho', 'Illinois', 'Indiana', 'Iowa', 'Kansas', 'Kentucky', 'Luisiana', 'Maine', 'Maryland', 'Massachusetts', 'Míchigan', 'Minnesota', 'Misisipi', 'Misuri', 'Montana', 'Nebraska', 'Nevada', 'New Hampshire', 'New Jersey', 'New Mexico', 'New York', 'North Carolina', 'North Dakota', 'Ohio', 'Oklahoma', 'Oregón', 'Pennsylvania', 'Rhode Island', 'South Carolina', 'South Dakota', 'Tennessee', 'Texas', 'Utah', 'Vermont', 'Virginia', 'Washington', 'West Virginia', 'Wisconsin', 'Wyoming'],
+  Guatemala: ['Alta Verapaz', 'Baja Verapaz', 'Chimaltenango', 'Chiquimula', 'El Progreso', 'Escuintla', 'Guatemala', 'Huehuetenango', 'Izabal', 'Jalapa', 'Jutiapa', 'Petén', 'Quetzaltenango', 'Quiché', 'Retalhuleu', 'Sacatepéquez', 'San Marcos', 'Santa Rosa', 'Sololá', 'Suchitepéquez', 'Totonicapán', 'Zacapa'],
+  Honduras: ['Atlántida', 'Choluteca', 'Colón', 'Comayagua', 'Copán', 'Cortés', 'El Paraíso', 'Francisco Morazán', 'Gracias a Dios', 'Intibucá', 'Islas de la Bahía', 'La Paz', 'Lempira', 'Ocotepeque', 'Olancho', 'Santa Bárbara', 'Valle', 'Yoro'],
+  México: ['Aguascalientes', 'Baja California', 'Baja California Sur', 'Campeche', 'Chiapas', 'Chihuahua', 'Ciudad de México', 'Coahuila', 'Colima', 'Durango', 'Estado de México', 'Guanajuato', 'Guerrero', 'Hidalgo', 'Jalisco', 'Michoacán', 'Morelos', 'Nayarit', 'Nuevo León', 'Oaxaca', 'Puebla', 'Querétaro', 'Quintana Roo', 'San Luis Potosí', 'Sinaloa', 'Sonora', 'Tabasco', 'Tamaulipas', 'Tlaxcala', 'Veracruz', 'Yucatán', 'Zacatecas'],
+  Nicaragua: ['Boaco', 'Carazo', 'Chinandega', 'Chontales', 'Estelí', 'Granada', 'Jinotega', 'León', 'Madriz', 'Managua', 'Masaya', 'Matagalpa', 'Nueva Segovia', 'Río San Juan', 'Rivas'],
+  Panamá: ['Bocas del Toro', 'Chiriquí', 'Coclé', 'Colón', 'Darién', 'Herrera', 'Los Santos', 'Panamá', 'Panamá Oeste', 'Veraguas'],
+  Paraguay: ['Alto Paraguay', 'Alto Paraná', 'Amambay', 'Asunción', 'Boquerón', 'Caaguazú', 'Caazapá', 'Canindeyú', 'Central', 'Concepción', 'Cordillera', 'Guairá', 'Itapúa', 'Misiones', 'Ñeembucú', 'Paraguarí', 'Presidente Hayes', 'San Pedro'],
+  Perú: ['Amazonas', 'Áncash', 'Apurímac', 'Arequipa', 'Ayacucho', 'Cajamarca', 'Callao', 'Cusco', 'Huancavelica', 'Huánuco', 'Ica', 'Junín', 'La Libertad', 'Lambayeque', 'Lima', 'Loreto', 'Madre de Dios', 'Moquegua', 'Pasco', 'Piura', 'Puno', 'San Martín', 'Tacna', 'Tumbes', 'Ucayali'],
+  'República Dominicana': ['Azua', 'Bahoruco', 'Barahona', 'Dajabón', 'Distrito Nacional', 'Duarte', 'El Seibo', 'Elías Piña', 'Espaillat', 'Hato Mayor', 'Hermanas Mirabal', 'Independencia', 'La Altagracia', 'La Romana', 'La Vega', 'María Trinidad Sánchez', 'Monseñor Nouel', 'Monte Cristi', 'Monte Plata', 'Pedernales', 'Peravia', 'Puerto Plata', 'Samaná', 'San Cristóbal', 'San José de Ocoa', 'San Juan', 'San Pedro de Macorís', 'Sánchez Ramírez', 'Santiago', 'Santiago Rodríguez', 'Santo Domingo', 'Valverde'],
+  Uruguay: ['Artigas', 'Canelones', 'Cerro Largo', 'Colonia', 'Durazno', 'Flores', 'Florida', 'Lavalleja', 'Maldonado', 'Montevideo', 'Paysandú', 'Río Negro', 'Rivera', 'Rocha', 'Salto', 'San José', 'Soriano', 'Tacuarembó', 'Treinta y Tres'],
+  Venezuela: ['Amazonas', 'Anzoátegui', 'Apure', 'Aragua', 'Barinas', 'Bolívar', 'Carabobo', 'Caracas', 'Cojedes', 'Delta Amacuro', 'Falcón', 'Guárico', 'La Guaira', 'Lara', 'Mérida', 'Miranda', 'Monagas', 'Nueva Esparta', 'Portuguesa', 'Sucre', 'Táchira', 'Trujillo', 'Yaracuy', 'Zulia'],
+};
+
 function getProductType(value: unknown) {
   const saved = String(value ?? '');
   return PRODUCT_TYPES.includes(saved) ? saved : saved ? 'Otro' : 'Sitio web';
@@ -33,6 +114,11 @@ interface ClientEditorFormProps {
 export function ClientEditorForm({ initialClient }: ClientEditorFormProps) {
   const router = useRouter();
   const metadata = initialClient?.metadata ?? {};
+  const initialCountry = String(metadata.country ?? '');
+  const initialState = String(metadata.state ?? '');
+  const resolvedInitialCountry = COUNTRIES.includes(initialCountry)
+    ? initialCountry
+    : String(metadata.customCountry ?? initialCountry);
   const [form, setForm] = useState({
     name: initialClient?.name ?? '',
     email: initialClient?.email ?? '',
@@ -48,8 +134,29 @@ export function ClientEditorForm({ initialClient }: ClientEditorFormProps) {
       : '',
     audited: metadata.audited === true,
     industry: String(metadata.industry ?? ''),
+    customIndustry: metadata.industry && !INDUSTRIES.includes(String(metadata.industry))
+      ? String(metadata.industry)
+      : '',
+    city: String(metadata.city ?? ''),
+    country: String(metadata.country ?? ''),
+    customCountry: String(metadata.customCountry ?? (initialCountry && !COUNTRIES.includes(initialCountry) ? initialCountry : '')),
+    state: initialState,
+    customState: String(metadata.customState ?? (
+      initialState && !(REGIONS_BY_COUNTRY[resolvedInitialCountry] ?? []).includes(initialState)
+        ? initialState
+        : ''
+    )),
     detectedProblem: String(metadata.detectedProblem ?? ''),
     possibleService: String(metadata.possibleService ?? ''),
+    auditScore: String(metadata.auditScore ?? ''),
+    auditFindings: String(metadata.auditFindings ?? ''),
+    auditReportUrl: String(metadata.auditReportUrl ?? ''),
+    suggestedPackage: String(metadata.suggestedPackage ?? ''),
+    estimatedPriceUsd: String(metadata.estimatedPriceUsd ?? ''),
+    growthGroup: String(metadata.growthGroup ?? ''),
+    consentBasis: String(metadata.consentBasis ?? ''),
+    language: String(metadata.language ?? ''),
+    seasonalWindow: String(metadata.seasonalWindow ?? ''),
     allowedChannel: String(metadata.allowedChannel ?? ''),
     prospectState: String(metadata.prospectState ?? ''),
     nextAction: String(metadata.nextAction ?? ''),
@@ -57,6 +164,26 @@ export function ClientEditorForm({ initialClient }: ClientEditorFormProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const editing = Boolean(initialClient);
+  const country = form.country === 'Otro país'
+    ? form.customCountry.trim()
+    : form.country && !COUNTRIES.includes(form.country)
+      ? form.customCountry.trim() || form.country
+      : form.country;
+  const regions = REGIONS_BY_COUNTRY[country] ?? [];
+  const hasCustomRegion = Boolean(form.state && !regions.includes(form.state));
+  const region = form.state === 'Otro' || hasCustomRegion
+    ? form.customState.trim() || (form.state === 'Otro' ? '' : form.state)
+    : form.state;
+  const referenceRange = getReferenceRange(form.suggestedPackage, country, region);
+
+  useEffect(() => {
+    if (!form.suggestedPackage) return;
+    set('estimatedPriceUsd', referenceRange
+      ? String(Math.round((referenceRange[0] + referenceRange[1]) / 2))
+      : '');
+  // The regional suggestion is recalculated when the selected package or location changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.suggestedPackage, country, region]);
 
   function set<K extends keyof typeof form>(field: K, value: (typeof form)[K]) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -77,9 +204,21 @@ export function ClientEditorForm({ initialClient }: ClientEditorFormProps) {
           ? form.digitalProductOther.trim() || 'Otro'
           : form.digitalProductType,
       audited: form.audited,
-      industry: form.industry.trim(),
+      industry: (form.industry === 'Otro' ? form.customIndustry : form.industry).trim(),
+      city: form.city.trim(),
+      country,
+      state: region,
       detectedProblem: form.detectedProblem.trim(),
       possibleService: form.possibleService.trim(),
+      auditScore: form.auditScore === '' ? null : Number(form.auditScore),
+      auditFindings: form.auditFindings.trim(),
+      auditReportUrl: form.auditReportUrl.trim(),
+      suggestedPackage: form.suggestedPackage,
+      estimatedPriceUsd: form.estimatedPriceUsd === '' ? null : Number(form.estimatedPriceUsd),
+      growthGroup: form.growthGroup,
+      consentBasis: form.consentBasis.trim(),
+      language: form.language.trim(),
+      seasonalWindow: form.seasonalWindow.trim(),
       allowedChannel: form.allowedChannel.trim(),
       prospectState: form.prospectState.trim(),
       nextAction: form.nextAction.trim(),
@@ -92,6 +231,7 @@ export function ClientEditorForm({ initialClient }: ClientEditorFormProps) {
             email: form.emailUnavailable ? null : form.email.trim() || null,
             phone: form.phone.trim() || null,
             website: form.digitalPresenceUnavailable ? null : form.website.trim() || null,
+            industry: updatedMetadata.industry || null,
             status: form.status,
             notes: form.notes.trim() || null,
             metadata: updatedMetadata,
@@ -101,6 +241,7 @@ export function ClientEditorForm({ initialClient }: ClientEditorFormProps) {
             email: form.emailUnavailable ? undefined : form.email.trim() || undefined,
             phone: form.phone.trim() || undefined,
             website: form.digitalPresenceUnavailable ? undefined : form.website.trim() || undefined,
+            industry: updatedMetadata.industry || undefined,
             status: form.status,
             notes: form.notes.trim() || undefined,
             metadata: updatedMetadata,
@@ -126,14 +267,99 @@ export function ClientEditorForm({ initialClient }: ClientEditorFormProps) {
 
       <div className="flex-1 overflow-auto p-6">
         <form onSubmit={handleSubmit} className="mx-auto max-w-3xl space-y-5">
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Field label="Empresa *">
-              <input required minLength={2} maxLength={120} value={form.name} onChange={(event) => set('name', event.target.value)} className={INPUT} />
-            </Field>
-            <Field label="Rubro / industria">
-              <input maxLength={200} value={form.industry} onChange={(event) => set('industry', event.target.value)} className={INPUT} placeholder="Roofing, HVAC…" />
-            </Field>
-          </div>
+          <section className="space-y-4 rounded-lg border border-surface-700 bg-surface-900/60 p-4">
+            <h2 className="text-sm font-semibold text-surface-100">Empresa y ubicación</h2>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field label="Empresa *">
+                <input required minLength={2} maxLength={120} value={form.name} onChange={(event) => set('name', event.target.value)} className={INPUT} />
+              </Field>
+              <Field label="Rubro / industria">
+                <select
+                  value={INDUSTRIES.includes(form.industry) ? form.industry : 'Otro'}
+                  onChange={(event) => set('industry', event.target.value)}
+                  className={INPUT}
+                >
+                  <option value="">Seleccionar rubro</option>
+                  {INDUSTRIES.map((industry) => <option key={industry} value={industry}>{industry}</option>)}
+                  <option value="Otro">Otro</option>
+                </select>
+                {(form.industry === 'Otro' || (Boolean(form.industry) && !INDUSTRIES.includes(form.industry))) && (
+                  <input
+                    maxLength={200}
+                    value={form.customIndustry}
+                    onChange={(event) => set('customIndustry', event.target.value)}
+                    className={`${INPUT} mt-2`}
+                    placeholder="Especificá el rubro"
+                  />
+                )}
+              </Field>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field label="País">
+                <select
+                  value={COUNTRIES.includes(form.country) ? form.country : form.country ? 'Otro país' : ''}
+                  onChange={(event) => {
+                    set('country', event.target.value);
+                    set('state', '');
+                    set('customState', '');
+                    set('customCountry', '');
+                  }}
+                  className={INPUT}
+                >
+                  <option value="">Seleccionar país</option>
+                  {COUNTRIES.map((item) => <option key={item} value={item}>{item}</option>)}
+                </select>
+                {(form.country === 'Otro país' || (Boolean(form.country) && !COUNTRIES.includes(form.country))) && (
+                  <input
+                    value={form.customCountry}
+                    onChange={(event) => set('customCountry', event.target.value)}
+                    className={`${INPUT} mt-2`}
+                    placeholder="Ingresá el país"
+                  />
+                )}
+              </Field>
+              <Field label="Estado / provincia">
+                <select
+                  value={regions.includes(form.state) ? form.state : form.state ? 'Otro' : ''}
+                  disabled={!country}
+                  onChange={(event) => {
+                    set('state', event.target.value);
+                    set('customState', '');
+                  }}
+                  className={INPUT}
+                >
+                  <option value="">{country ? 'Seleccionar estado / provincia' : 'Primero seleccioná un país'}</option>
+                  {regions.map((item) => <option key={item} value={item}>{item}</option>)}
+                  <option value="Otro">Otro / no listado</option>
+                </select>
+                {(form.state === 'Otro' || hasCustomRegion) && (
+                  <input
+                    value={form.customState || (form.state === 'Otro' ? '' : form.state)}
+                    onChange={(event) => {
+                      set('state', 'Otro');
+                      set('customState', event.target.value);
+                    }}
+                    className={`${INPUT} mt-2`}
+                    placeholder="Ingresá el estado / provincia"
+                  />
+                )}
+              </Field>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field label="Ciudad">
+                <input maxLength={120} value={form.city} onChange={(event) => set('city', event.target.value)} className={INPUT} placeholder="Ciudad o área metropolitana" />
+              </Field>
+              <Field label="Idioma de negocio">
+                <select value={form.language} onChange={(event) => set('language', event.target.value)} className={INPUT}>
+                  <option value="">Seleccionar idioma</option>
+                  <option>Español</option>
+                  <option>Inglés</option>
+                  <option>Bilingüe (ES/EN)</option>
+                  <option>Otro</option>
+                </select>
+              </Field>
+            </div>
+          </section>
 
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Email de contacto">
@@ -210,6 +436,59 @@ export function ClientEditorForm({ initialClient }: ClientEditorFormProps) {
           <Field label="Problema detectado">
             <textarea rows={4} maxLength={50000} value={form.detectedProblem} onChange={(event) => set('detectedProblem', event.target.value)} className={INPUT} />
           </Field>
+
+          <section className="space-y-4 rounded-lg border border-surface-700 bg-surface-900/60 p-4">
+            <h2 className="text-sm font-semibold text-surface-100">Auditoría y propuesta</h2>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field label="Score de auditoría (0–100)">
+                <input type="number" min={0} max={100} value={form.auditScore} onChange={(event) => set('auditScore', event.target.value)} className={INPUT} />
+              </Field>
+              <Field label="Link del reporte de auditoría">
+                <input type="url" value={form.auditReportUrl} onChange={(event) => set('auditReportUrl', event.target.value)} className={INPUT} placeholder="https://…" />
+              </Field>
+            </div>
+            <Field label="Hallazgos de auditoría">
+              <textarea rows={3} maxLength={50000} value={form.auditFindings} onChange={(event) => set('auditFindings', event.target.value)} className={INPUT} placeholder="Un hallazgo por línea" />
+            </Field>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field label="Paquete sugerido">
+                <select value={form.suggestedPackage} onChange={(event) => set('suggestedPackage', event.target.value)} className={INPUT}>
+                  <option value="">Seleccionar paquete</option>
+                  {SERVICE_PACKAGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                </select>
+              </Field>
+              <Field label="Precio estimado (USD)">
+                <input type="number" min={0} step="50" value={form.estimatedPriceUsd} onChange={(event) => set('estimatedPriceUsd', event.target.value)} className={INPUT} placeholder="Se sugiere según región y paquete" />
+                {referenceRange && (
+                  <span className="mt-1 block text-xs text-surface-500">
+                    Rango de referencia para {country}{region ? `, ${region}` : ''}: {formatUsd(referenceRange[0])}–{formatUsd(referenceRange[1])} USD. Referencia interna, no cotización.
+                  </span>
+                )}
+                {form.suggestedPackage && country === 'Argentina' && (
+                  <span className="mt-1 block text-xs text-surface-500">La guía indica precio variable en USD para Argentina; definí el importe manualmente.</span>
+                )}
+              </Field>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field label="Grupo de crecimiento">
+                <select value={form.growthGroup} onChange={(event) => set('growthGroup', event.target.value)} className={INPUT}>
+                  <option value="">Sin clasificar</option>
+                  <option value="1">Grupo 1</option>
+                  <option value="2">Grupo 2</option>
+                  <option value="3">Grupo 3</option>
+                  <option value="4">Grupo 4</option>
+                  <option value="5">Grupo 5</option>
+                  <option value="LATAM_HUB">Hub LATAM</option>
+                </select>
+              </Field>
+              <Field label="Ventana / temporada sugerida">
+                <input value={form.seasonalWindow} onChange={(event) => set('seasonalWindow', event.target.value)} className={INPUT} placeholder="Ej. Q1–Q2, mar–nov" />
+              </Field>
+            </div>
+            <Field label="Consentimiento o base legal de contacto">
+              <input value={form.consentBasis} onChange={(event) => set('consentBasis', event.target.value)} className={INPUT} placeholder="Opt-in, referido, fuente pública lícita, opt-out…" />
+            </Field>
+          </section>
 
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Estado de prospección">
