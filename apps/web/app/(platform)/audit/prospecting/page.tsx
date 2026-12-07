@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import Link from 'next/link';
 import { AuditTabs } from '../../../../components/audit/audit-tabs';
 import {
@@ -23,6 +23,66 @@ type ClientUpdate = Parameters<typeof clientsApi.update>[1];
 type SelectOption = { value: string; label: string };
 
 const INDUSTRIES = ['Roofing', 'HVAC', 'physical therapy'];
+type ProspectColumnId =
+  | 'name'
+  | 'city'
+  | 'industry'
+  | 'website'
+  | 'audited'
+  | 'contact'
+  | 'problem'
+  | 'service'
+  | 'channel'
+  | 'state'
+  | 'nextAction'
+  | 'classification';
+
+const COLUMN_GROUPS: {
+  label: string;
+  columns: { id: ProspectColumnId; label: string; width: number }[];
+}[] = [
+  {
+    label: 'Datos de la empresa',
+    columns: [
+      { id: 'name', label: 'Empresa', width: 190 },
+      { id: 'city', label: 'Ciudad', width: 150 },
+      { id: 'industry', label: 'Rubro', width: 130 },
+    ],
+  },
+  {
+    label: 'Auditoría web',
+    columns: [
+      { id: 'website', label: 'Web', width: 220 },
+      { id: 'audited', label: 'Auditado', width: 120 },
+      { id: 'problem', label: 'Problema detectado', width: 210 },
+      { id: 'service', label: 'Servicio posible', width: 200 },
+    ],
+  },
+  {
+    label: 'Contacto',
+    columns: [
+      { id: 'contact', label: 'Contacto', width: 170 },
+      { id: 'channel', label: 'Canal permitido', width: 135 },
+    ],
+  },
+  {
+    label: 'Seguimiento',
+    columns: [
+      { id: 'state', label: 'Estado', width: 145 },
+      { id: 'nextAction', label: 'Próxima acción', width: 205 },
+      { id: 'classification', label: 'Clasificación', width: 145 },
+    ],
+  },
+];
+
+const DEFAULT_COLUMNS: ProspectColumnId[] = [
+  'name',
+  'city',
+  'industry',
+  'website',
+  'state',
+  'nextAction',
+];
 
 const AUDIT_OPTIONS: SelectOption[] = [
   { value: '', label: '—' },
@@ -113,7 +173,7 @@ function InlineTextCell({
   const commit = () => {
     if (draft !== value) onSave(draft);
   };
-  const className = 'w-full min-w-0 border border-transparent bg-transparent px-1.5 py-1 text-[13px] leading-5 text-slate-900 placeholder:text-slate-400 hover:border-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none disabled:opacity-60';
+  const className = 'w-full min-w-0 truncate border border-transparent bg-transparent px-1.5 py-1 text-[11px] leading-4 text-slate-900 placeholder:text-slate-400 hover:border-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none disabled:opacity-60';
 
   if (multiline) {
     return (
@@ -122,10 +182,11 @@ function InlineTextCell({
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={commit}
+        title={value}
         placeholder={placeholder}
         rows={1}
         disabled={disabled}
-        className={`${className} min-h-8 max-h-48 resize-y whitespace-pre-wrap`}
+        className={`${className} h-7 min-h-7 max-h-7 resize-none overflow-hidden whitespace-nowrap focus:whitespace-pre-wrap`}
       />
     );
   }
@@ -137,6 +198,7 @@ function InlineTextCell({
       value={draft}
       onChange={(event) => setDraft(event.target.value)}
       onBlur={commit}
+      title={value}
       placeholder={placeholder}
       disabled={disabled}
       className={className}
@@ -167,7 +229,8 @@ function InlineSelectCell({
       value={value}
       onChange={(event) => onSave(event.target.value)}
       disabled={disabled}
-      className="w-full min-w-0 cursor-pointer border border-transparent bg-transparent px-1.5 py-1 text-[13px] leading-5 text-slate-900 hover:border-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none disabled:opacity-60"
+      title={selectOptions.find((option) => option.value === value)?.label}
+      className="w-full min-w-0 cursor-pointer truncate border border-transparent bg-transparent px-1.5 py-1 text-[11px] leading-4 text-slate-900 hover:border-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none disabled:opacity-60"
     >
       {selectOptions.map((option) => (
         <option key={`${option.value}-${option.label}`} value={option.value}>{option.label}</option>
@@ -310,6 +373,13 @@ export default function AuditProspectingPage() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<AuditFilter>('ALL');
   const [marketFilter, setMarketFilter] = useState('McKinney, Texas, USA');
+  const [industryFilter, setIndustryFilter] = useState('');
+  const [stateFilter, setStateFilter] = useState('');
+  const [visibleColumns, setVisibleColumns] = useState<Set<ProspectColumnId>>(
+    () => new Set(DEFAULT_COLUMNS),
+  );
+  const [toolbarHeight, setToolbarHeight] = useState(0);
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
   const [workbook, setWorkbook] = useState<ProspectWorkbookImport | null>(null);
   const [workbookName, setWorkbookName] = useState('');
   const [fileError, setFileError] = useState('');
@@ -339,10 +409,31 @@ export default function AuditProspectingPage() {
     void loadClients();
   }, [loadClients]);
 
+  useEffect(() => {
+    const toolbar = toolbarRef.current;
+    if (!toolbar) return;
+
+    const observer = new ResizeObserver(() => setToolbarHeight(toolbar.offsetHeight));
+    observer.observe(toolbar);
+    setToolbarHeight(toolbar.offsetHeight);
+    return () => observer.disconnect();
+  }, []);
+
   const markets = useMemo(
     () => [...new Set(clients.map((client) => String(client.metadata?.market ?? '').trim()).filter(Boolean))]
       .sort((left, right) => left.localeCompare(right)),
     [clients],
+  );
+
+  const industries = useMemo(
+    () => [...new Set(clients.map(getIndustry).filter(Boolean))]
+      .sort((left, right) => left.localeCompare(right)),
+    [clients],
+  );
+
+  const visibleColumnDefinitions = useMemo(
+    () => COLUMN_GROUPS.flatMap((group) => group.columns.filter((column) => visibleColumns.has(column.id))),
+    [visibleColumns],
   );
 
   const matchedProspects = useMemo(() => {
@@ -364,17 +455,22 @@ export default function AuditProspectingPage() {
         client.name,
         getIndustry(client),
         String(client.metadata?.market ?? ''),
+        client.website ?? '',
+        getContact(client),
         getProblem(client),
         getPossibleService(client),
+        getNextAction(client),
       ].some((value) => value.toLocaleLowerCase().includes(needle));
       const matchesAudit =
         filter === 'ALL' ||
         (filter === 'AUDITED' ? isAudited(client) : !isAudited(client));
       const matchesMarket =
         marketFilter === 'ALL' || String(client.metadata?.market ?? '').trim() === marketFilter;
-      return matchesSearch && matchesAudit && matchesMarket;
+      const matchesIndustry = !industryFilter || getIndustry(client) === industryFilter;
+      const matchesState = !stateFilter || getProspectState(client) === stateFilter;
+      return matchesSearch && matchesAudit && matchesMarket && matchesIndustry && matchesState;
     });
-  }, [clients, filter, marketFilter, search]);
+  }, [clients, filter, industryFilter, marketFilter, search, stateFilter]);
 
   async function saveClientUpdate(client: Client, key: string, update: ClientUpdate) {
     const saveKey = `${client.id}:${key}`;
@@ -530,8 +626,159 @@ export default function AuditProspectingPage() {
   const alternativeCount = visibleClients.filter((client) => getClassification(client) === 'ALTERNATIVE').length;
   const auditedCount = visibleClients.filter(isAudited).length;
 
+  function renderField(client: Client, column: ProspectColumnId) {
+    const disabled = (key: string) => isSaving(client, key);
+
+    switch (column) {
+      case 'name':
+        return (
+          <div className="flex min-w-0 items-center gap-1">
+            <InlineTextCell
+              value={client.name}
+              ariaLabel={`Empresa: ${client.name}`}
+              onSave={(value) => saveText(client, 'name', value)}
+              disabled={disabled('name')}
+            />
+            <Link
+              href={`/crm/clients/${client.id}`}
+              className="shrink-0 px-1 text-[10px] text-blue-800 underline"
+            >
+              ficha
+            </Link>
+          </div>
+        );
+      case 'city': {
+        const city = String(client.metadata?.market ?? '').trim();
+        return <span className="block truncate px-2 py-1 text-[11px]" title={city}>{city || '—'}</span>;
+      }
+      case 'industry':
+        return (
+          <InlineSelectCell
+            value={getIndustry(client)}
+            options={[{ value: '', label: '—' }, ...INDUSTRIES.map((value) => ({ value, label: value }))]}
+            ariaLabel={`Rubro: ${client.name}`}
+            onSave={(value) => saveText(client, 'industry', value)}
+            disabled={disabled('industry')}
+          />
+        );
+      case 'website':
+        return (
+          <div className="flex min-w-0 items-center gap-1">
+            <InlineTextCell
+              value={client.website ?? ''}
+              ariaLabel={`Web: ${client.name}`}
+              placeholder="URL o texto"
+              onSave={(value) => saveText(client, 'website', value)}
+              disabled={disabled('website')}
+            />
+            {client.website && isHttpUrl(client.website) && (
+              <a
+                href={client.website}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Abrir web de ${client.name}`}
+                title={client.website}
+                className="shrink-0 px-1 text-blue-800 underline"
+              >
+                ↗
+              </a>
+            )}
+          </div>
+        );
+      case 'audited':
+        return (
+          <>
+            <InlineSelectCell
+              value={getAuditStatus(client) ?? ''}
+              options={AUDIT_OPTIONS}
+              ariaLabel={`Auditado: ${client.name}`}
+              onSave={(value) => saveAuditStatus(client, value)}
+              disabled={disabled('audited')}
+            />
+            {client._count.audits > 0 && (
+              <Link
+                href={`/audit/new?clientId=${client.id}`}
+                className="block truncate px-2 pb-1 text-[10px] text-blue-800 underline"
+              >
+                + auditoría ({client._count.audits})
+              </Link>
+            )}
+          </>
+        );
+      case 'contact':
+        return (
+          <InlineTextCell
+            value={getContact(client)}
+            ariaLabel={`Contacto: ${client.name}`}
+            onSave={(value) => saveContact(client, value)}
+            disabled={disabled('contact')}
+          />
+        );
+      case 'problem':
+        return (
+          <InlineTextCell
+            value={getProblem(client)}
+            ariaLabel={`Problema detectado: ${client.name}`}
+            multiline
+            onSave={(value) => saveText(client, 'detectedProblem', value)}
+            disabled={disabled('detectedProblem')}
+          />
+        );
+      case 'service':
+        return (
+          <InlineTextCell
+            value={getPossibleService(client)}
+            ariaLabel={`Servicio posible: ${client.name}`}
+            multiline
+            onSave={(value) => saveText(client, 'possibleService', value)}
+            disabled={disabled('possibleService')}
+          />
+        );
+      case 'channel':
+        return (
+          <InlineSelectCell
+            value={getAllowedChannel(client) ?? ''}
+            options={CHANNEL_OPTIONS}
+            ariaLabel={`Canal permitido: ${client.name}`}
+            onSave={(value) => saveChannel(client, value)}
+            disabled={disabled('allowedChannel')}
+          />
+        );
+      case 'state':
+        return (
+          <InlineSelectCell
+            value={getProspectState(client) ?? ''}
+            options={STATE_OPTIONS}
+            ariaLabel={`Estado: ${client.name}`}
+            onSave={(value) => saveState(client, value)}
+            disabled={disabled('prospectState')}
+          />
+        );
+      case 'nextAction':
+        return (
+          <InlineTextCell
+            value={getNextAction(client)}
+            ariaLabel={`Próxima acción: ${client.name}`}
+            multiline
+            onSave={(value) => saveText(client, 'nextAction', value)}
+            disabled={disabled('nextAction')}
+          />
+        );
+      case 'classification':
+        return (
+          <InlineSelectCell
+            value={getClassification(client)}
+            options={CLASSIFICATION_OPTIONS}
+            ariaLabel={`Clasificación: ${client.name}`}
+            onSave={(value) => saveClassification(client, value)}
+            disabled={disabled('classification')}
+          />
+        );
+    }
+  }
+
   return (
-    <div className="flex h-full flex-col bg-white">
+    <div className="min-h-full bg-white">
       <header className="border-b border-slate-300 px-4 py-3 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -556,8 +803,11 @@ export default function AuditProspectingPage() {
 
       <AuditTabs active="prospecting" />
 
-      <section className="space-y-3 border-b border-slate-300 bg-slate-50 px-4 py-3 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="border-b border-slate-300 bg-slate-50 px-4 py-3 sm:px-6">
+        <div
+          ref={toolbarRef}
+          className="sticky top-0 z-30 -mx-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 shadow-sm sm:-mx-6 sm:px-6"
+        >
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-700">
             <span><strong>{clients.length}</strong> prospectos</span>
             <span><strong>{targetCount}</strong> Target</span>
@@ -565,19 +815,19 @@ export default function AuditProspectingPage() {
             <span><strong>{unclassifiedCount}</strong> Sin clasificar</span>
             <span><strong>{auditedCount}</strong> auditados</span>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex w-full flex-wrap gap-2 lg:w-auto">
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Buscar en la tabla…"
               aria-label="Buscar prospectos"
-              className="w-full max-w-xs border border-slate-400 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-600"
+              className="w-full min-w-[180px] flex-1 border border-slate-400 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-blue-600 lg:w-48 lg:flex-none"
             />
             <select
               value={filter}
               onChange={(event) => setFilter(event.target.value as AuditFilter)}
               aria-label="Filtrar por auditoría"
-              className="border border-slate-400 bg-white px-3 py-2 text-sm text-slate-900"
+              className="min-w-0 flex-1 border border-slate-400 bg-white px-2 py-1.5 text-xs text-slate-900 lg:flex-none"
             >
               <option value="ALL">Auditoría: todas</option>
               <option value="AUDITED">Auditado</option>
@@ -586,16 +836,68 @@ export default function AuditProspectingPage() {
             <select
               value={marketFilter}
               onChange={(event) => setMarketFilter(event.target.value)}
-              aria-label="Filtrar por mercado"
-              className="border border-slate-400 bg-white px-3 py-2 text-sm text-slate-900"
+              aria-label="Filtrar por ciudad"
+              className="min-w-0 flex-1 border border-slate-400 bg-white px-2 py-1.5 text-xs text-slate-900 lg:max-w-48"
             >
-              <option value="ALL">Todos los mercados</option>
+              <option value="ALL">Ciudad: todas</option>
               {markets.map((market) => <option key={market} value={market}>{market}</option>)}
             </select>
+            <select
+              value={industryFilter}
+              onChange={(event) => setIndustryFilter(event.target.value)}
+              aria-label="Filtrar por rubro"
+              className="min-w-0 flex-1 border border-slate-400 bg-white px-2 py-1.5 text-xs text-slate-900 lg:max-w-40"
+            >
+              <option value="">Rubro: todos</option>
+              {industries.map((industry) => <option key={industry} value={industry}>{industry}</option>)}
+            </select>
+            <select
+              value={stateFilter}
+              onChange={(event) => setStateFilter(event.target.value)}
+              aria-label="Filtrar por estado"
+              className="min-w-0 flex-1 border border-slate-400 bg-white px-2 py-1.5 text-xs text-slate-900 lg:max-w-44"
+            >
+              <option value="">Estado: todos</option>
+              {STATE_OPTIONS.filter((option) => option.value).map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+            <details className="relative">
+              <summary className="cursor-pointer whitespace-nowrap border border-slate-400 bg-white px-2.5 py-1.5 text-xs text-slate-800">
+                Columnas
+              </summary>
+              <div className="absolute right-0 z-40 mt-1 max-h-[70vh] w-64 overflow-y-auto border border-slate-300 bg-white p-3 shadow-lg">
+                {COLUMN_GROUPS.map((group) => (
+                  <fieldset key={group.label} className="mb-3 last:mb-0">
+                    <legend className="mb-1 text-[11px] font-semibold text-slate-700">{group.label}</legend>
+                    <div className="space-y-1">
+                      {group.columns.map((column) => (
+                        <label key={column.id} className="flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={visibleColumns.has(column.id)}
+                            onChange={(event) => {
+                              setVisibleColumns((current) => {
+                                const next = new Set(current);
+                                if (event.target.checked) next.add(column.id);
+                                else if (column.id !== 'name') next.delete(column.id);
+                                return next;
+                              });
+                            }}
+                            disabled={column.id === 'name'}
+                          />
+                          {column.label}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                ))}
+              </div>
+            </details>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 border-t border-slate-300 pt-3">
+        <div className="flex flex-wrap items-center gap-2 pt-3">
           <label className="cursor-pointer border border-slate-500 bg-white px-3 py-2 text-sm text-slate-800 hover:bg-slate-100">
             Importar Excel o CSV
             <input type="file" accept=".xlsx,.csv" onChange={handleFileChange} className="sr-only" />
@@ -643,41 +945,46 @@ export default function AuditProspectingPage() {
         </p>
       )}
 
-      <main className="min-h-0 flex-1 p-3 sm:p-4">
+      <main className="p-3 sm:p-4">
         {loading && <p className="mb-2 text-sm text-slate-600">Cargando prospectos…</p>}
         {!loading && !loadError && visibleClients.length === 0 && (
           <div className="border border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
             No hay filas para mostrar. Importá el CSV de McKinney o cambiá los filtros.
           </div>
         )}
-        <div className="max-h-[calc(100vh-250px)] min-h-[320px] overflow-auto border border-slate-400 bg-white">
-          <table className="w-full min-w-[2380px] table-fixed border-collapse text-left text-[13px] text-slate-900">
+        <div className="hidden border border-slate-400 bg-white md:block">
+          <table className="w-full min-w-[1240px] table-fixed border-collapse text-left text-[11px] leading-4 text-slate-900">
             <colgroup>
-              {[230, 150, 145, 300, 235, 320, 300, 170, 170, 270, 180].map((width, index) => (
-                <col key={index} style={{ width }} />
+              {visibleColumnDefinitions.map((column) => (
+                <col key={column.id} style={{ width: column.width }} />
               ))}
             </colgroup>
-            <thead className="sticky top-0 z-20 bg-slate-200 text-xs font-semibold text-slate-800">
+            <thead
+              className="sticky z-20 bg-slate-200 text-[10px] font-semibold text-slate-800"
+              style={{ top: toolbarHeight }}
+            >
               <tr>
-                {[
-                  'Empresa',
-                  'Rubro',
-                  'Auditado',
-                  'Web',
-                  'Contacto',
-                  'Problema detectado',
-                  'Servicio posible',
-                  'Canal permitido',
-                  'Estado',
-                  'Próxima acción',
-                  'Clasificación',
-                ].map((heading, index) => (
+                {COLUMN_GROUPS.map((group) => {
+                  const columns = group.columns.filter((column) => visibleColumns.has(column.id));
+                  return columns.length ? (
+                    <th
+                      key={group.label}
+                      colSpan={columns.length}
+                      className="border border-slate-400 px-2 py-1 text-left uppercase tracking-wide"
+                    >
+                      {group.label}
+                    </th>
+                  ) : null;
+                })}
+              </tr>
+              <tr>
+                {visibleColumnDefinitions.map((column, index) => (
                   <th
-                    key={heading}
+                    key={column.id}
                     scope="col"
-                    className={`border border-slate-400 px-2 py-2.5 ${index === 0 ? 'sticky left-0 z-30 bg-slate-200' : ''}`}
+                    className={`border border-slate-400 px-2 py-1.5 ${index === 0 ? 'sticky left-0 z-30 bg-slate-200' : ''}`}
                   >
-                    {heading}
+                    {column.label}
                   </th>
                 ))}
               </tr>
@@ -687,151 +994,66 @@ export default function AuditProspectingPage() {
                 const classification = getClassification(client);
                 const rowColor = CLASSIFICATION_COLORS[classification]
                   ?? (rowIndex % 2 === 0 ? '#FFFFFF' : '#F3F4F6');
-                const industry = getIndustry(client);
-                const channel = getAllowedChannel(client);
-                const state = getProspectState(client);
-                const status = getAuditStatus(client);
-                const sharedCellStyle = { backgroundColor: rowColor };
-                const disabled = (key: string) => isSaving(client, key);
-
                 return (
-                  <tr key={client.id} className="align-top">
-                    <td className="sticky left-0 z-10 border border-slate-300 p-0" style={sharedCellStyle}>
-                      <div className="flex items-start">
-                        <div className="min-w-0 flex-1">
-                          <InlineTextCell
-                            value={client.name}
-                            ariaLabel={`Empresa: ${client.name}`}
-                            onSave={(value) => saveText(client, 'name', value)}
-                            disabled={disabled('name')}
-                          />
-                          <Link
-                            href={`/crm/clients/${client.id}`}
-                            className="mb-1 ml-2 inline-block text-[11px] text-blue-800 underline"
-                          >
-                            ficha
-                          </Link>
-                        </div>
-                        {disabled('name') && <span className="pr-1 pt-2 text-[10px] text-slate-600">…</span>}
-                      </div>
-                    </td>
-                    <td className="border border-slate-300 p-0" style={sharedCellStyle}>
-                      <InlineSelectCell
-                        value={industry}
-                        options={[{ value: '', label: '—' }, ...INDUSTRIES.map((value) => ({ value, label: value }))]}
-                        ariaLabel={`Rubro: ${client.name}`}
-                        onSave={(value) => saveText(client, 'industry', value)}
-                        disabled={disabled('industry')}
-                      />
-                    </td>
-                    <td className="border border-slate-300 p-0" style={sharedCellStyle}>
-                      <InlineSelectCell
-                        value={status ?? ''}
-                        options={AUDIT_OPTIONS}
-                        ariaLabel={`Auditado: ${client.name}`}
-                        onSave={(value) => saveAuditStatus(client, value)}
-                        disabled={disabled('audited')}
-                      />
-                      {client._count.audits > 0 && (
-                        <Link
-                          href={`/audit/new?clientId=${client.id}`}
-                          className="mb-1 ml-2 block text-[11px] text-blue-800 underline"
-                        >
-                          + auditoría ({client._count.audits})
-                        </Link>
-                      )}
-                    </td>
-                    <td className="border border-slate-300 p-0" style={sharedCellStyle}>
-                      <div className="flex items-start gap-1">
-                        <div className="min-w-0 flex-1">
-                          <InlineTextCell
-                            value={client.website ?? ''}
-                            ariaLabel={`Web: ${client.name}`}
-                            placeholder="URL o texto"
-                            onSave={(value) => saveText(client, 'website', value)}
-                            disabled={disabled('website')}
-                          />
-                        </div>
-                        {client.website && isHttpUrl(client.website) && (
-                          <a
-                            href={client.website}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={`Abrir web de ${client.name}`}
-                            className="px-1 pt-1 text-blue-800 underline"
-                          >
-                            ↗
-                          </a>
-                        )}
-                      </div>
-                    </td>
-                    <td className="border border-slate-300 p-0" style={sharedCellStyle}>
-                      <InlineTextCell
-                        value={getContact(client)}
-                        ariaLabel={`Contacto: ${client.name}`}
-                        onSave={(value) => saveContact(client, value)}
-                        disabled={disabled('contact')}
-                      />
-                    </td>
-                    <td className="border border-slate-300 p-0" style={sharedCellStyle}>
-                      <InlineTextCell
-                        value={getProblem(client)}
-                        ariaLabel={`Problema detectado: ${client.name}`}
-                        multiline
-                        onSave={(value) => saveText(client, 'detectedProblem', value)}
-                        disabled={disabled('detectedProblem')}
-                      />
-                    </td>
-                    <td className="border border-slate-300 p-0" style={sharedCellStyle}>
-                      <InlineTextCell
-                        value={getPossibleService(client)}
-                        ariaLabel={`Servicio posible: ${client.name}`}
-                        multiline
-                        onSave={(value) => saveText(client, 'possibleService', value)}
-                        disabled={disabled('possibleService')}
-                      />
-                    </td>
-                    <td className="border border-slate-300 p-0" style={sharedCellStyle}>
-                      <InlineSelectCell
-                        value={channel ?? ''}
-                        options={CHANNEL_OPTIONS}
-                        ariaLabel={`Canal permitido: ${client.name}`}
-                        onSave={(value) => saveChannel(client, value)}
-                        disabled={disabled('allowedChannel')}
-                      />
-                    </td>
-                    <td className="border border-slate-300 p-0" style={sharedCellStyle}>
-                      <InlineSelectCell
-                        value={state ?? ''}
-                        options={STATE_OPTIONS}
-                        ariaLabel={`Estado: ${client.name}`}
-                        onSave={(value) => saveState(client, value)}
-                        disabled={disabled('prospectState')}
-                      />
-                    </td>
-                    <td className="border border-slate-300 p-0" style={sharedCellStyle}>
-                      <InlineTextCell
-                        value={getNextAction(client)}
-                        ariaLabel={`Próxima acción: ${client.name}`}
-                        multiline
-                        onSave={(value) => saveText(client, 'nextAction', value)}
-                        disabled={disabled('nextAction')}
-                      />
-                    </td>
-                    <td className="border border-slate-300 p-0" style={sharedCellStyle}>
-                      <InlineSelectCell
-                        value={classification}
-                        options={CLASSIFICATION_OPTIONS}
-                        ariaLabel={`Clasificación: ${client.name}`}
-                        onSave={(value) => saveClassification(client, value)}
-                        disabled={disabled('classification')}
-                      />
-                    </td>
+                  <tr key={client.id} className="align-middle">
+                    {visibleColumnDefinitions.map((column, index) => (
+                      <td
+                        key={column.id}
+                        className={`border border-slate-300 p-0 ${index === 0 ? 'sticky left-0 z-10' : ''}`}
+                        style={{ backgroundColor: rowColor }}
+                      >
+                        {renderField(client, column.id)}
+                      </td>
+                    ))}
                   </tr>
                 );
               })}
             </tbody>
           </table>
+        </div>
+        <div className="space-y-2 md:hidden">
+          {visibleClients.map((client, rowIndex) => {
+            const classification = getClassification(client);
+            const rowColor = CLASSIFICATION_COLORS[classification]
+              ?? (rowIndex % 2 === 0 ? '#FFFFFF' : '#F3F4F6');
+            return (
+              <article key={client.id} className="rounded border border-slate-300 p-2" style={{ backgroundColor: rowColor }}>
+                <div className="grid grid-cols-2 gap-x-2 gap-y-1">
+                  {DEFAULT_COLUMNS.map((column) => (
+                    <div key={column} className={column === 'name' || column === 'nextAction' ? 'col-span-2 min-w-0' : 'min-w-0'}>
+                      <div className="px-2 pt-1 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+                        {COLUMN_GROUPS.flatMap((group) => group.columns).find((item) => item.id === column)?.label}
+                      </div>
+                      {renderField(client, column)}
+                    </div>
+                  ))}
+                </div>
+                <details className="mt-2 border-t border-slate-300 pt-1">
+                  <summary className="cursor-pointer text-xs font-medium text-slate-700">Más datos y auditoría</summary>
+                  <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {COLUMN_GROUPS.map((group) => {
+                      const columns = group.columns.filter((column) => !DEFAULT_COLUMNS.includes(column.id));
+                      return columns.length ? (
+                        <fieldset key={group.label} className="min-w-0 border border-slate-300 p-2">
+                          <legend className="px-1 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+                            {group.label}
+                          </legend>
+                          <div className="space-y-1">
+                            {columns.map((column) => (
+                              <div key={column.id} className="min-w-0">
+                                <div className="px-2 pt-1 text-[10px] font-medium text-slate-600">{column.label}</div>
+                                {renderField(client, column.id)}
+                              </div>
+                            ))}
+                          </div>
+                        </fieldset>
+                      ) : null;
+                    })}
+                  </div>
+                </details>
+              </article>
+            );
+          })}
         </div>
         <p className="mt-2 text-xs text-slate-600">
           Target amarillo · Alternative azul · Reference verde · Sin clasificar blanco/gris. Editá y salí de la celda para guardar; los desplegables guardan al seleccionarlos.
