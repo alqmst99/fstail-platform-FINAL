@@ -11,15 +11,15 @@ Plataforma interna para captar proyectos de desarrollo web en Freelancer, prepar
 
 ## Prospección y auditorías web
 
-La pestaña **Prospección** es una grilla editable en línea, con las columnas Empresa, Rubro, Auditado, Web, Contacto, Problema detectado, Servicio posible, Canal permitido, Estado, Próxima acción y Clasificación. Los cambios de texto se guardan al salir de la celda y los desplegables guardan al seleccionar:
+La pestaña **Prospección** es una grilla editable en línea con columnas configurables, incluidas Empresa, Ciudad, Estado/provincia, Rubro, Auditado, Web, Contacto, Problema detectado, Servicio posible, Canal permitido, Estado de prospección, Próxima acción y Clasificación. Ciudad y estado/provincia se importan desde el archivo o se derivan de mercados como `McKinney, Texas, USA`; los filtros de ubicación y rubro se cargan con los valores disponibles. Los rubros incluyen las opciones conocidas y los valores importados. Los cambios de texto se guardan al salir de la celda y los desplegables guardan al seleccionar:
 
 - **Auditado:** Auditado / No Auditado.
 - **Rubro:** Roofing / HVAC / physical therapy.
 - **Canal permitido:** Instagram / Facebook / Cell Phone / LinkedIn / Email.
-- **Estado:** Rejected / Accepted / Feedback / Non responce / Contacted_1 / Contacted_2 / Contacted_3.
+- **Estado de prospección:** Rejected / Accepted / Feedback / Non responce / Contacted_1 / Contacted_2 / Contacted_3.
 - **Clasificación:** Target (amarillo `#F1C232`), Alternative (azul `#6FA8DC`), Reference (verde `#00FF00`) o Sin clasificar (blanco/gris).
 
-La tabla permite importar `.csv` y `.xlsx`, editar registros existentes y exportar la vista filtrada como CSV compatible con Excel. Para el CSV de McKinney se importan las 35 empresas de las filas principales; las seis URLs de referencia se muestran aparte y nunca se crean como prospectos. La clasificación de McKinney se determina por la lista de empresas indicada, no por las columnas auxiliares del CSV.
+La tabla permite importar `.csv` y `.xlsx`, editar registros existentes y exportar la vista filtrada como CSV compatible con Excel. Se reconocen encabezados de ciudad (Ciudad/City/Municipio/Localidad) y estado/provincia (Estado/Provincia/State/Region); un valor de Estado que coincida con un estado de prospección se conserva como seguimiento, y otros valores se cargan como ubicación. Para el CSV de McKinney se importan las 35 empresas de las filas principales; las seis URLs de referencia se muestran aparte y nunca se crean como prospectos. La clasificación de McKinney se determina por la lista de empresas indicada, no por las columnas auxiliares del CSV.
 
 Los campos de prospección se guardan como columnas tipadas de `clients` (incluidos enums para Auditoría, Canal, Estado y Clasificación); los campos largos usan `TEXT`. Render ejecuta `prisma migrate deploy` antes de iniciar la API. CORS acepta el origen productivo configurado y las URLs preview del proyecto Vercel `fstail-platform-<deployment>-fstailsolution-2686s-projects.vercel.app`.
 

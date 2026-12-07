@@ -12,6 +12,7 @@ import {
   type ProspectState,
 } from '../../../../lib/crm-api';
 import {
+  getMarketLocation,
   parseProspectingCsv,
   parseProspectingWorkbook,
   type ImportedProspect,
@@ -26,6 +27,7 @@ const INDUSTRIES = ['Roofing', 'HVAC', 'physical therapy'];
 type ProspectColumnId =
   | 'name'
   | 'city'
+  | 'locationState'
   | 'industry'
   | 'website'
   | 'audited'
@@ -46,6 +48,7 @@ const COLUMN_GROUPS: {
     columns: [
       { id: 'name', label: 'Empresa', width: 190 },
       { id: 'city', label: 'Ciudad', width: 150 },
+      { id: 'locationState', label: 'Estado / provincia', width: 150 },
       { id: 'industry', label: 'Rubro', width: 130 },
     ],
   },
@@ -68,7 +71,7 @@ const COLUMN_GROUPS: {
   {
     label: 'Seguimiento',
     columns: [
-      { id: 'state', label: 'Estado', width: 145 },
+      { id: 'state', label: 'Estado de prospección', width: 145 },
       { id: 'nextAction', label: 'Próxima acción', width: 205 },
       { id: 'classification', label: 'Clasificación', width: 145 },
     ],
@@ -78,6 +81,7 @@ const COLUMN_GROUPS: {
 const DEFAULT_COLUMNS: ProspectColumnId[] = [
   'name',
   'city',
+  'locationState',
   'industry',
   'website',
   'state',
@@ -270,7 +274,21 @@ function getContact(client: Client) {
 }
 
 function getIndustry(client: Client) {
-  return client.industry ?? '';
+  return client.industry ?? String(client.metadata?.industry ?? '');
+}
+
+function getCity(client: Client) {
+  const market = String(client.metadata?.market ?? '').trim();
+  return client.metadata?.city !== undefined
+    ? String(client.metadata.city).trim()
+    : getMarketLocation(market).city || market;
+}
+
+function getLocationState(client: Client) {
+  const market = String(client.metadata?.market ?? '').trim();
+  return client.metadata?.state !== undefined
+    ? String(client.metadata.state).trim()
+    : getMarketLocation(market).state;
 }
 
 function getProblem(client: Client) {
@@ -320,6 +338,8 @@ function toCsvCell(value: string) {
 function exportProspectsCsv(clients: Client[]) {
   const headers = [
     'Empresa',
+    'Ciudad',
+    'Estado / provincia',
     'Rubro',
     'Auditado',
     'Web',
@@ -327,7 +347,7 @@ function exportProspectsCsv(clients: Client[]) {
     'Problema detectado',
     'Servicio posible',
     'Canal permitido',
-    'Estado',
+    'Estado de prospección',
     'Próxima acción',
     'Clasificación',
   ];
@@ -337,6 +357,8 @@ function exportProspectsCsv(clients: Client[]) {
     const state = getProspectState(client);
     return [
       client.name,
+      getCity(client),
+      getLocationState(client),
       getIndustry(client),
       auditStatus ? (auditStatus === 'AUDITED' ? 'Auditado' : 'No Auditado') : '',
       client.website ?? '',
@@ -355,7 +377,7 @@ function exportProspectsCsv(clients: Client[]) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = 'prospectos-mckinney.csv';
+  anchor.download = 'prospectos.csv';
   anchor.click();
   URL.revokeObjectURL(url);
 }
@@ -372,7 +394,9 @@ export default function AuditProspectingPage() {
   const [saveError, setSaveError] = useState('');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<AuditFilter>('ALL');
-  const [marketFilter, setMarketFilter] = useState('McKinney, Texas, USA');
+  const [marketFilter, setMarketFilter] = useState('ALL');
+  const [cityFilter, setCityFilter] = useState('');
+  const [locationStateFilter, setLocationStateFilter] = useState('');
   const [industryFilter, setIndustryFilter] = useState('');
   const [stateFilter, setStateFilter] = useState('');
   const [visibleColumns, setVisibleColumns] = useState<Set<ProspectColumnId>>(
@@ -426,7 +450,23 @@ export default function AuditProspectingPage() {
   );
 
   const industries = useMemo(
-    () => [...new Set(clients.map(getIndustry).filter(Boolean))]
+    () => [...new Set([
+      ...INDUSTRIES,
+      ...clients.map(getIndustry),
+      ...(workbook?.prospects.map((prospect) => prospect.industry ?? '') ?? []),
+    ].filter(Boolean))]
+      .sort((left, right) => left.localeCompare(right)),
+    [clients, workbook],
+  );
+
+  const cities = useMemo(
+    () => [...new Set(clients.map(getCity).filter(Boolean))]
+      .sort((left, right) => left.localeCompare(right)),
+    [clients],
+  );
+
+  const locationStates = useMemo(
+    () => [...new Set(clients.map(getLocationState).filter(Boolean))]
       .sort((left, right) => left.localeCompare(right)),
     [clients],
   );
@@ -454,6 +494,8 @@ export default function AuditProspectingPage() {
       const matchesSearch = !needle || [
         client.name,
         getIndustry(client),
+        getCity(client),
+        getLocationState(client),
         String(client.metadata?.market ?? ''),
         client.website ?? '',
         getContact(client),
@@ -466,11 +508,14 @@ export default function AuditProspectingPage() {
         (filter === 'AUDITED' ? isAudited(client) : !isAudited(client));
       const matchesMarket =
         marketFilter === 'ALL' || String(client.metadata?.market ?? '').trim() === marketFilter;
+      const matchesCity = !cityFilter || getCity(client) === cityFilter;
+      const matchesLocationState = !locationStateFilter || getLocationState(client) === locationStateFilter;
       const matchesIndustry = !industryFilter || getIndustry(client) === industryFilter;
       const matchesState = !stateFilter || getProspectState(client) === stateFilter;
-      return matchesSearch && matchesAudit && matchesMarket && matchesIndustry && matchesState;
+      return matchesSearch && matchesAudit && matchesMarket && matchesCity
+        && matchesLocationState && matchesIndustry && matchesState;
     });
-  }, [clients, filter, industryFilter, marketFilter, search, stateFilter]);
+  }, [cityFilter, clients, filter, industryFilter, locationStateFilter, marketFilter, search, stateFilter]);
 
   async function saveClientUpdate(client: Client, key: string, update: ClientUpdate) {
     const saveKey = `${client.id}:${key}`;
@@ -515,6 +560,13 @@ export default function AuditProspectingPage() {
       return;
     }
     const nullableValue = next || null;
+    if (field === 'industry') {
+      void saveClientUpdate(client, field, {
+        industry: nullableValue,
+        metadata: { industry: next },
+      });
+      return;
+    }
     void saveClientUpdate(client, field, {
       [field]: field === 'name' ? next : nullableValue,
     });
@@ -647,15 +699,29 @@ export default function AuditProspectingPage() {
             </Link>
           </div>
         );
-      case 'city': {
-        const city = String(client.metadata?.market ?? '').trim();
-        return <span className="block truncate px-2 py-1 text-[11px]" title={city}>{city || '—'}</span>;
-      }
+      case 'city':
+        return (
+          <InlineTextCell
+            value={getCity(client)}
+            ariaLabel={`Ciudad: ${client.name}`}
+            onSave={(value) => saveClientUpdate(client, 'city', { metadata: { city: value.trim() } })}
+            disabled={disabled('city')}
+          />
+        );
+      case 'locationState':
+        return (
+          <InlineTextCell
+            value={getLocationState(client)}
+            ariaLabel={`Estado o provincia: ${client.name}`}
+            onSave={(value) => saveClientUpdate(client, 'locationState', { metadata: { state: value.trim() } })}
+            disabled={disabled('locationState')}
+          />
+        );
       case 'industry':
         return (
           <InlineSelectCell
             value={getIndustry(client)}
-            options={[{ value: '', label: '—' }, ...INDUSTRIES.map((value) => ({ value, label: value }))]}
+            options={[{ value: '', label: '—' }, ...industries.map((value) => ({ value, label: value }))]}
             ariaLabel={`Rubro: ${client.name}`}
             onSave={(value) => saveText(client, 'industry', value)}
             disabled={disabled('industry')}
@@ -782,7 +848,7 @@ export default function AuditProspectingPage() {
       <header className="border-b border-slate-300 px-4 py-3 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-lg font-semibold text-slate-900">Prospectos · McKinney, Texas, USA</h1>
+            <h1 className="text-lg font-semibold text-slate-900">Prospectos</h1>
             <p className="mt-1 text-sm text-slate-600">Editá las celdas directamente. Los cambios se guardan en la base de datos.</p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -836,11 +902,29 @@ export default function AuditProspectingPage() {
             <select
               value={marketFilter}
               onChange={(event) => setMarketFilter(event.target.value)}
-              aria-label="Filtrar por ciudad"
+              aria-label="Filtrar por mercado"
               className="min-w-0 flex-1 border border-slate-400 bg-white px-2 py-1.5 text-xs text-slate-900 lg:max-w-48"
             >
-              <option value="ALL">Ciudad: todas</option>
+              <option value="ALL">Mercado: todos</option>
               {markets.map((market) => <option key={market} value={market}>{market}</option>)}
+            </select>
+            <select
+              value={cityFilter}
+              onChange={(event) => setCityFilter(event.target.value)}
+              aria-label="Filtrar por ciudad"
+              className="min-w-0 flex-1 border border-slate-400 bg-white px-2 py-1.5 text-xs text-slate-900 lg:max-w-40"
+            >
+              <option value="">Ciudad: todas</option>
+              {cities.map((city) => <option key={city} value={city}>{city}</option>)}
+            </select>
+            <select
+              value={locationStateFilter}
+              onChange={(event) => setLocationStateFilter(event.target.value)}
+              aria-label="Filtrar por estado o provincia"
+              className="min-w-0 flex-1 border border-slate-400 bg-white px-2 py-1.5 text-xs text-slate-900 lg:max-w-44"
+            >
+              <option value="">Estado/provincia: todos</option>
+              {locationStates.map((state) => <option key={state} value={state}>{state}</option>)}
             </select>
             <select
               value={industryFilter}
@@ -854,10 +938,10 @@ export default function AuditProspectingPage() {
             <select
               value={stateFilter}
               onChange={(event) => setStateFilter(event.target.value)}
-              aria-label="Filtrar por estado"
+              aria-label="Filtrar por estado de prospección"
               className="min-w-0 flex-1 border border-slate-400 bg-white px-2 py-1.5 text-xs text-slate-900 lg:max-w-44"
             >
-              <option value="">Estado: todos</option>
+              <option value="">Seguimiento: todos</option>
               {STATE_OPTIONS.filter((option) => option.value).map((option) => (
                 <option key={option.value} value={option.value}>{option.label}</option>
               ))}
@@ -949,7 +1033,7 @@ export default function AuditProspectingPage() {
         {loading && <p className="mb-2 text-sm text-slate-600">Cargando prospectos…</p>}
         {!loading && !loadError && visibleClients.length === 0 && (
           <div className="border border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
-            No hay filas para mostrar. Importá el CSV de McKinney o cambiá los filtros.
+            No hay filas para mostrar. Importá un archivo CSV o Excel, o cambiá los filtros.
           </div>
         )}
         <div className="hidden border border-slate-400 bg-white md:block">

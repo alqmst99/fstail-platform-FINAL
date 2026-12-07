@@ -66,7 +66,7 @@ La pantalla `/applications/analytics` sincroniza el historial de Freelancer y mu
 
 ## Auditorías: procedimiento completo
 
-La pestaña `/audit/prospecting` permite importar hojas `.xlsx` al CRM y vincular cada empresa con una auditoría. El importador reconoce las columnas Empresa, Rubro, Auditado, Web, Contacto, Problema detectado, Servicio posible, Canal permitido, Estado y Próxima acción; conserva mercado y etiquetas Target/Alternative/Reference, detecta empresas duplicadas y presenta enlaces de referencia sin agregarlos como empresas. Cada prospecto también permite indicar email no disponible, ausencia de sitio/producto digital y tipo de producto (web, app, desktop, debugging u otro).
+La pestaña `/audit/prospecting` permite importar hojas `.xlsx` y archivos `.csv` al CRM y vincular cada empresa con una auditoría. El importador reconoce ciudad y estado/provincia además de Empresa, Rubro, Auditado, Web, Contacto, Problema detectado, Servicio posible, Canal permitido, Estado de prospección y Próxima acción; conserva mercado y etiquetas Target/Alternative/Reference, detecta empresas duplicadas y presenta enlaces de referencia sin agregarlos como empresas. Los filtros y opciones de rubro se construyen con los prospectos cargados y los rubros incluidos en el archivo seleccionado. Cada prospecto también permite indicar email no disponible, ausencia de sitio/producto digital y tipo de producto (web, app, desktop, debugging u otro).
 
 1. Crear la auditoría desde `/audit/new`, asociarla al cliente/proyecto y completar sitio web, industria, objetivo y contexto.
 2. Seguir el checklist de BuiltWith, Whois, SSL Checker, Security Headers, Sucuri SiteCheck, PageSpeed Insights, Screaming Frog, WAVE y revisión manual de UX/conversión.

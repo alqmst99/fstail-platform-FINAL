@@ -25,6 +25,18 @@ export interface ImportedProspect {
   metadata: ProspectMetadata;
 }
 
+export function getMarketLocation(market: string) {
+  const parts = market.split(',').map((part) => part.trim()).filter(Boolean);
+  const country = parts[parts.length - 1]?.toLowerCase();
+  if (
+    parts.length >= 3 &&
+    (country === 'usa' || country === 'us' || country === 'united states')
+  ) {
+    return { city: parts[0] ?? '', state: parts[1] ?? '' };
+  }
+  return { city: '', state: '' };
+}
+
 export interface ProspectWorkbookImport {
   prospects: ImportedProspect[];
   sheetsRead: string[];
@@ -243,8 +255,19 @@ function parseRows(
         ? 'NOT_AUDITED'
         : null;
     const allowedChannel = CHANNELS[(row.get('canalpermitido') || row.get('allowedchannel') || row.get('canal') || '').toLowerCase()] ?? null;
-    const rawState = (row.get('estado') || row.get('status') || '').toLowerCase();
-    const prospectState = STATES[rawState] ?? null;
+    const explicitProspectState = row.get('estadodeprospeccion') || row.get('prospectstate')
+      || row.get('status') || '';
+    const rawState = explicitProspectState || row.get('estado') || '';
+    const prospectState = STATES[rawState.toLowerCase()] ?? null;
+    const marketLocation = getMarketLocation(sheetName);
+    const ambiguousState = row.get('estado') || '';
+    const locationStateFromEstado = STATES[ambiguousState.toLowerCase()] ? '' : ambiguousState;
+    const city = row.get('ciudad') || row.get('city') || row.get('municipio') || row.get('localidad')
+      || marketLocation.city;
+    const locationState = row.get('estadoprovincia') || row.get('stateprovince')
+      || row.get('provincia') || row.get('state') || row.get('region')
+      || locationStateFromEstado
+      || marketLocation.state;
     const mappedClassification = getClassification(name);
     const excelHighlight = excelColors?.get(rowIndex);
     const classification = mappedClassification !== 'UNCLASSIFIED'
@@ -273,12 +296,14 @@ function parseRows(
       classification,
       metadata: {
         market: sheetName.trim(),
+        ...(city ? { city } : {}),
+        ...(locationState ? { state: locationState } : {}),
         industry,
         audited: audited ? audited === 'AUDITED' : null,
         detectedProblem,
         possibleService,
         allowedChannel: row.get('canalpermitido') || row.get('allowedchannel') || row.get('canal') || '',
-        prospectState: row.get('estado') || row.get('status') || '',
+        prospectState: explicitProspectState || (prospectState ? rawState : ''),
         nextAction,
         leadCategory: classificationLabel(classification),
         highlightColor,

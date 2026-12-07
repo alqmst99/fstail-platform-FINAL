@@ -32,6 +32,8 @@ export interface ProspectMetadata extends Record<string, unknown> {
   prospectState?: string;
   nextAction?: string;
   market?: string;
+  city?: string;
+  state?: string;
   leadCategory?: string;
   highlightColor?: ProspectHighlight;
 }
