@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import Link from 'next/link';
 import { AuditTabs } from '../../../../components/audit/audit-tabs';
 import {
@@ -430,8 +430,6 @@ export default function AuditProspectingPage() {
   const [visibleColumns, setVisibleColumns] = useState<Set<ProspectColumnId>>(
     () => new Set(DEFAULT_COLUMNS),
   );
-  const [toolbarHeight, setToolbarHeight] = useState(0);
-  const toolbarRef = useRef<HTMLDivElement | null>(null);
   const [workbook, setWorkbook] = useState<ProspectWorkbookImport | null>(null);
   const [workbookName, setWorkbookName] = useState('');
   const [fileError, setFileError] = useState('');
@@ -460,16 +458,6 @@ export default function AuditProspectingPage() {
   useEffect(() => {
     void loadClients();
   }, [loadClients]);
-
-  useEffect(() => {
-    const toolbar = toolbarRef.current;
-    if (!toolbar) return;
-
-    const observer = new ResizeObserver(() => setToolbarHeight(toolbar.offsetHeight));
-    observer.observe(toolbar);
-    setToolbarHeight(toolbar.offsetHeight);
-    return () => observer.disconnect();
-  }, []);
 
   const markets = useMemo(
     () => [...new Set(clients.map((client) => String(client.metadata?.market ?? '').trim()).filter(Boolean))]
@@ -728,7 +716,7 @@ export default function AuditProspectingPage() {
             />
             <Link
               href={`/crm/clients/${client.id}`}
-              className="shrink-0 px-1 text-[10px] text-blue-800 underline"
+              className="shrink-0 px-1 text-[10px] text-sky-300 underline underline-offset-2 hover:text-sky-200"
             >
               ficha
             </Link>
@@ -779,7 +767,7 @@ export default function AuditProspectingPage() {
                 rel="noopener noreferrer"
                 aria-label={`Abrir web de ${client.name}`}
                 title={client.website}
-                className="shrink-0 px-1 text-blue-800 underline"
+                className="shrink-0 px-1 text-sky-300 underline underline-offset-2 hover:text-sky-200"
               >
                 ↗
               </a>
@@ -799,7 +787,7 @@ export default function AuditProspectingPage() {
             {client._count.audits > 0 && (
               <Link
                 href={`/audit/new?clientId=${client.id}`}
-                className="block truncate px-2 pb-1 text-[10px] text-blue-800 underline"
+                className="block truncate px-2 pb-1 text-[10px] text-sky-300 underline underline-offset-2 hover:text-sky-200"
               >
                 + auditoría ({client._count.audits})
               </Link>
@@ -897,8 +885,8 @@ export default function AuditProspectingPage() {
   }
 
   return (
-    <div className="min-h-full bg-transparent">
-      <header className="border-b border-surface-700 px-4 py-4 sm:px-6">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-surface-950/95 text-surface-100">
+      <header className="shrink-0 border-b border-surface-700 bg-surface-900/80 px-4 py-4 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-semibold text-surface-50">Prospectos</h1>
@@ -920,11 +908,12 @@ export default function AuditProspectingPage() {
         </div>
       </header>
 
-      <AuditTabs active="prospecting" />
+      <div className="shrink-0">
+        <AuditTabs active="prospecting" />
+      </div>
 
-      <section className="border-b border-surface-700 bg-surface-900/80 px-4 py-3 sm:px-6">
+      <section className="shrink-0 border-b border-surface-700 bg-surface-900/95 px-4 py-3 sm:px-6">
         <div
-          ref={toolbarRef}
           className="sticky top-0 z-30 -mx-4 flex flex-wrap items-center justify-between gap-3 border-b border-surface-700 bg-surface-900 px-4 py-2 sm:-mx-6 sm:px-6"
         >
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-surface-200">
@@ -1039,7 +1028,7 @@ export default function AuditProspectingPage() {
             Importar Excel o CSV
             <input type="file" accept=".xlsx,.csv" onChange={handleFileChange} className="sr-only" />
           </label>
-          {workbookName && <span className="text-sm text-surface-200">{workbookName}</span>}
+          {workbookName && <span className="max-w-xs truncate text-sm text-surface-200" title={workbookName}>{workbookName}</span>}
           {workbook && (
             <>
               <span className="text-xs text-surface-200">
@@ -1082,24 +1071,26 @@ export default function AuditProspectingPage() {
         </p>
       )}
 
-      <main className="p-3 sm:p-4">
+      <main className="flex min-h-0 flex-1 flex-col p-3 sm:p-4">
         {loading && <p className="mb-2 text-sm text-surface-300">Cargando prospectos…</p>}
         {!loading && !loadError && visibleClients.length === 0 && (
           <div className="rounded-xl border border-surface-700 bg-surface-900 p-8 text-center text-sm text-surface-300">
             No hay filas para mostrar. Importá un archivo CSV o Excel, o cambiá los filtros.
           </div>
         )}
-        <div className="hidden overflow-auto rounded-xl border border-surface-600 bg-surface-900 md:block">
-          <table className="w-full min-w-[1240px] table-fixed border-collapse text-left text-[11px] leading-4 text-surface-100">
+        <div
+          role="region"
+          aria-label="Tabla de prospectos. Desplazate vertical u horizontalmente para ver más filas y columnas."
+          tabIndex={0}
+          className="hidden min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain rounded-xl border border-surface-600 bg-surface-900 md:block"
+        >
+          <table className="w-full min-w-[1240px] table-fixed border-collapse text-left text-xs leading-4 text-surface-100">
             <colgroup>
               {visibleColumnDefinitions.map((column) => (
                 <col key={column.id} style={{ width: column.width }} />
               ))}
             </colgroup>
-            <thead
-              className="sticky z-20 bg-surface-800 text-[10px] font-semibold text-surface-100"
-              style={{ top: toolbarHeight }}
-            >
+            <thead className="sticky top-0 z-20 bg-surface-800 text-[10px] font-semibold text-surface-100">
               <tr>
                 {COLUMN_GROUPS.map((group) => {
                   const columns = group.columns.filter((column) => visibleColumns.has(column.id));
@@ -1148,7 +1139,7 @@ export default function AuditProspectingPage() {
             </tbody>
           </table>
         </div>
-        <div className="space-y-2 md:hidden">
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto md:hidden">
           {visibleClients.map((client, rowIndex) => {
             const classification = getClassification(client);
             const rowColor = CLASSIFICATION_COLORS[classification]

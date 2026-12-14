@@ -9,11 +9,11 @@ export default function PlatformLayout({
 }) {
   return (
     <PlatformAuthGate>
-      <div className="flex h-screen flex-col bg-surface-900 overflow-hidden">
-        <UpdateBanner />
+      <div className="flex h-screen flex-col bg-surface-900 overflow-hidden print:h-auto print:overflow-visible print:bg-white">
+        <div className="print:hidden"><UpdateBanner /></div>
         {/* Pestañas horizontales tipo archivador */}
         <PlatformSidebar />
-        <main className="flex-1 overflow-auto border-t border-teal-800/40">{children}</main>
+        <main className="flex-1 overflow-auto border-t border-teal-800/40 print:h-auto print:overflow-visible print:border-0">{children}</main>
       </div>
     </PlatformAuthGate>
   );

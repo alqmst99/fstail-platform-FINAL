@@ -620,8 +620,14 @@ export function ClientEditorForm({ initialClient }: ClientEditorFormProps) {
             </div>
           </section>
 
-          <section className="space-y-4 rounded-lg border border-surface-700 bg-surface-900/60 p-4">
-            <h2 className="text-sm font-semibold text-surface-100">Evidencia OSINT pública</h2>
+          <section id="osint" aria-labelledby="osint-fields-heading" className="scroll-mt-4 space-y-4 rounded-lg border border-gold-500/40 bg-surface-900/60 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 id="osint-fields-heading" className="text-sm font-semibold text-surface-100">Investigación OSINT · completar ficha</h2>
+                <p className="mt-1 text-xs text-surface-300">Estos campos se guardan en la ficha del cliente y se pueden convertir en un informe imprimible.</p>
+              </div>
+              <Link href="/crm/osint" className="text-xs font-medium text-gold-300 hover:text-gold-200">Abrir registro de fuentes →</Link>
+            </div>
             <p className="text-xs leading-relaxed text-surface-300">
               Solo datos comerciales visibles sin iniciar sesión. No agregues identificadores oficiales, datos financieros personales, credenciales ni datos de consumidores. La fecha de retención requiere revisión/eliminación manual; el CRM no purga registros automáticamente.
             </p>

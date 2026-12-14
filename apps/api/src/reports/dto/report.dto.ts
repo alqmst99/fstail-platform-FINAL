@@ -23,6 +23,7 @@ export type ReportBlockType =
   | 'audit_summary'    // embeds a single audit's score and sections
   | 'audit_comparison' // side-by-side comparison of multiple audits
   | 'application_summary'
+  | 'company_profile'
   | 'score_chart'      // score visualisation
   | 'recommendations'  // list of recommendations
   | 'divider';

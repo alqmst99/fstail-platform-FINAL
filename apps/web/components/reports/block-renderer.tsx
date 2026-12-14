@@ -39,6 +39,8 @@ function BlockItem({ block, isPortal }: { block: ReportBlock; isPortal: boolean 
       return <AuditComparisonBlock data={block.data} />;
     case 'application_summary':
       return <ApplicationSummaryBlock data={block.data} />;
+    case 'company_profile':
+      return <CompanyProfileBlock data={block.data} />;
     case 'recommendations':
       return <RecommendationsBlock data={block.data} />;
     case 'divider':
@@ -65,10 +67,80 @@ function HeadingBlock({ data }: { data: Record<string, unknown> }) {
 
 function TextBlock({ data }: { data: Record<string, unknown> }) {
   return (
-    <p className="text-sm leading-relaxed text-surface-300">
+    <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-surface-300">
       {String(data['text'] ?? '')}
     </p>
   );
+}
+
+function CompanyProfileBlock({ data }: { data: Record<string, unknown> }) {
+  const fields = Array.isArray(data['fields']) ? data['fields'].filter(isProfileField) : [];
+  const citations = Array.isArray(data['citations']) ? data['citations'].filter(isCitation) : [];
+
+  return (
+    <section className="rounded-xl border border-surface-700 bg-surface-800 p-5">
+      <dl className="grid gap-3 sm:grid-cols-2">
+        {fields.map((field) => (
+          <div key={field.label} className="report-profile-item min-w-0 border-b border-surface-700/70 pb-2">
+            <dt className="text-xs font-medium text-surface-400">{field.label}</dt>
+            <dd className="mt-1 break-words text-sm text-surface-100">
+              {isPublicLinkField(field.label) && isValidHttpUrl(field.value)
+                ? <a href={field.value} target="_blank" rel="noopener noreferrer" className="break-all text-sky-300 underline underline-offset-2">{field.value}</a>
+                : field.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {(data['sourceName'] || data['sourceDate'] || data['confidenceScore'] != null) && (
+        <p className="mt-4 text-xs text-surface-300">
+          Fuente: {String(data['sourceName'] || 'No indicada')} · Fecha: {String(data['sourceDate'] || 'No indicada')} · Confianza: {data['confidenceScore'] == null ? 'No indicada' : `${data['confidenceScore']}/100`}
+        </p>
+      )}
+      {citations.length > 0 && (
+        <div className="mt-4 border-t border-surface-700 pt-4">
+          <h4 className="text-xs font-semibold uppercase tracking-wide text-surface-300">Fuentes y citas</h4>
+          <ul className="mt-2 space-y-2">
+            {citations.map((citation, index) => (
+              <li key={`${citation.label}-${index}`} className="report-profile-item min-w-0 text-sm">
+                <span className="mr-2 text-surface-300">{citation.label}:</span>
+                <a href={citation.url} target="_blank" rel="noopener noreferrer" className="break-all text-sky-300 underline underline-offset-2">{citation.url}</a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className="mt-4 rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
+        {String(data['disclaimer'] ?? 'Revisión de información pública, no es auditoría de seguridad.')}
+      </p>
+    </section>
+  );
+}
+
+function isProfileField(value: unknown): value is { label: string; value: string } {
+  if (typeof value !== 'object' || value === null) return false;
+  const field = value as Record<string, unknown>;
+  return typeof field['label'] === 'string' && typeof field['value'] === 'string';
+}
+
+function isCitation(value: unknown): value is { label: string; url: string } {
+  if (typeof value !== 'object' || value === null) return false;
+  const citation = value as Record<string, unknown>;
+  return typeof citation['label'] === 'string'
+    && typeof citation['url'] === 'string'
+    && isValidHttpUrl(citation['url']);
+}
+
+function isValidHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function isPublicLinkField(label: string): boolean {
+  return ['Sitio web', 'Google Business', 'Fuente del decisor'].includes(label);
 }
 
 function AuditSummaryBlock({

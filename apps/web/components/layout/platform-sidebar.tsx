@@ -9,6 +9,7 @@ const NAV_ITEMS = [
   { href: '/crm', icon: '◇', label: 'CRM' },
   { href: '/audit', icon: '◎', label: 'Audits' },
   { href: '/reports', icon: '▤', label: 'Reports' },
+  { href: '/guides', icon: '▧', label: 'Guías y precios' },
   { href: '/settings', icon: '⚙', label: 'Settings' },
 ];
 
@@ -17,13 +18,13 @@ export function PlatformSidebar() {
   const pathname = usePathname() || '';
 
   return (
-    <header className="shrink-0 border-b border-teal-800/80 bg-[#061416]">
+    <header className="shrink-0 border-b border-teal-800/80 bg-[#061416] print:hidden">
       <div className="flex h-12 items-center gap-1 px-1.5 sm:px-3">
         <span className="mr-1 hidden shrink-0 px-2 text-sm font-bold tracking-wide text-gold-400 xs:inline sm:mr-2 sm:inline">
           FSTail
         </span>
         <span className="mr-1 shrink-0 px-1.5 text-sm font-bold text-gold-400 sm:hidden">FS</span>
-        <nav className="flex flex-1 items-center justify-between gap-0.5 sm:justify-start sm:gap-1">
+        <nav className="flex flex-1 items-center gap-0.5 overflow-x-auto sm:justify-start sm:gap-1">
           {NAV_ITEMS.map((item) => {
             const active =
               pathname === item.href ||
@@ -34,7 +35,7 @@ export function PlatformSidebar() {
                 href={item.href}
                 title={item.label}
                 aria-label={item.label}
-                className={`flex min-w-[2.5rem] flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-sm transition sm:flex-none sm:px-3 ${
+                className={`flex min-w-[2.5rem] flex-none items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-sm transition sm:flex-none sm:px-3 ${
                   active
                     ? 'bg-teal-900/80 text-gold-300'
                     : 'text-teal-100/55 hover:bg-teal-900/50 hover:text-gold-300'

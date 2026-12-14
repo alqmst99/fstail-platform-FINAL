@@ -59,11 +59,11 @@ export function ReportDetailClient({ report: initial }: { report: ReportDetail }
   }
 
   return (
-    <div className="flex h-full">
+    <div className="report-print-root flex h-full print:block print:h-auto">
 
       {/* Main content */}
-      <div className="flex-1 overflow-auto p-6 print:p-0">
-        <div className="mx-auto max-w-3xl">
+      <div className="report-print-content flex-1 overflow-auto p-6 print:overflow-visible print:p-0">
+        <div className="mx-auto max-w-3xl print:max-w-none">
           {/* Print header */}
           <div className="mb-6 hidden print:block">
             <h1 className="text-2xl font-bold text-gray-900">{report.title}</h1>
@@ -79,7 +79,7 @@ export function ReportDetailClient({ report: initial }: { report: ReportDetail }
       {/* Right sidebar — actions */}
       <aside className="w-56 flex-shrink-0 overflow-auto border-l border-surface-700 bg-surface-950 p-5 print:hidden">
         <h2 className="mb-4 text-xs font-medium uppercase tracking-wider text-surface-500">
-          Actions
+          Acciones
         </h2>
 
         {error && (
@@ -88,7 +88,7 @@ export function ReportDetailClient({ report: initial }: { report: ReportDetail }
 
         {/* Portal status */}
         <div className="mb-4 rounded-md border border-surface-700 bg-surface-900 p-3">
-          <p className="text-xs font-medium text-surface-300 mb-1">Client portal</p>
+          <p className="text-xs font-medium text-surface-300 mb-1">Portal de cliente</p>
           {isActive ? (
             <>
               <span className="inline-block mb-2 rounded bg-emerald-950 px-1.5 py-0.5 text-xs text-emerald-400">
@@ -103,7 +103,7 @@ export function ReportDetailClient({ report: initial }: { report: ReportDetail }
             </>
           ) : (
             <span className="inline-block mb-2 rounded bg-surface-800 px-1.5 py-0.5 text-xs text-surface-500">
-              Not published
+              No publicado
             </span>
           )}
 
@@ -113,14 +113,14 @@ export function ReportDetailClient({ report: initial }: { report: ReportDetail }
                 onClick={handleCopyLink}
                 className="w-full rounded bg-surface-700 px-2 py-1.5 text-xs text-surface-200 hover:bg-surface-600 transition"
               >
-                {copied ? '✓ Copied!' : '📋 Copy link'}
+                {copied ? '✓ Copiado' : '📋 Copiar enlace'}
               </button>
               <button
                 onClick={handleUnpublish}
                 disabled={publishing}
                 className="w-full rounded border border-red-900 px-2 py-1.5 text-xs text-red-400 hover:bg-red-950 disabled:opacity-60 transition"
               >
-                Revoke link
+                Revocar enlace
               </button>
             </div>
           ) : (
@@ -129,7 +129,7 @@ export function ReportDetailClient({ report: initial }: { report: ReportDetail }
               disabled={publishing}
               className="w-full rounded-md bg-gold-500 py-1.5 text-xs font-semibold text-surface-900 hover:bg-gold-400 disabled:opacity-60 transition"
             >
-              {publishing ? 'Publishing…' : '🔗 Publish (30 days)'}
+              {publishing ? 'Publicando…' : '🔗 Publicar (30 días)'}
             </button>
           )}
         </div>
@@ -142,7 +142,7 @@ export function ReportDetailClient({ report: initial }: { report: ReportDetail }
             rel="noopener noreferrer"
             className="block mb-4 text-xs text-surface-500 hover:text-surface-300 truncate"
           >
-            Preview portal →
+            Vista previa del portal →
           </a>
         )}
 
@@ -151,11 +151,11 @@ export function ReportDetailClient({ report: initial }: { report: ReportDetail }
           onClick={handlePrint}
           className="w-full rounded-md border border-surface-600 py-1.5 text-xs text-surface-300 hover:bg-surface-800 transition"
         >
-          🖨️ Export PDF
+          🖨️ Imprimir / Guardar PDF
         </button>
 
         <p className="mt-1.5 text-xs text-surface-600 leading-snug">
-          Use browser Print → Save as PDF for best results.
+          El informe ya está guardado. En el diálogo de impresión elegí “Guardar como PDF” o tu impresora.
         </p>
 
         {/* Meta */}

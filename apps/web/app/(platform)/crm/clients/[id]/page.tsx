@@ -2,6 +2,7 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { StatusBadge } from '../../../../../components/ui/status-badge';
+import { OsintReportButton } from '../../../../../components/crm/osint-report-button';
 import type { Metadata } from 'next';
 import { serverApiFetch } from '../../../../../lib/server-api';
 
@@ -35,12 +36,21 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
           <h1 className="text-lg font-semibold text-surface-50">{client.name}</h1>
           <StatusBadge status={client.status} />
         </div>
-        <Link
-          href={`/crm/clients/${client.id}/edit`}
-          className="rounded-md border border-surface-600 px-3 py-1.5 text-sm text-surface-300 hover:bg-surface-800 transition"
-        >
-          Editar
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <OsintReportButton clientId={client.id} />
+          <Link
+            href={`/crm/clients/${client.id}/edit#osint`}
+            className="rounded-md border border-gold-500/50 px-3 py-1.5 text-sm font-medium text-gold-200 hover:bg-gold-500/10 transition"
+          >
+            Completar ficha OSINT
+          </Link>
+          <Link
+            href={`/crm/clients/${client.id}/edit`}
+            className="rounded-md border border-surface-600 px-3 py-1.5 text-sm text-surface-300 hover:bg-surface-800 transition"
+          >
+            Editar todo
+          </Link>
+        </div>
       </div>
 
       <div className="flex-1 overflow-auto p-6">

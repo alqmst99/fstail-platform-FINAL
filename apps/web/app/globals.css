@@ -38,3 +38,82 @@
   from { transform: translateX(-140%); }
   to { transform: translateX(420%); }
 }
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  html,
+  body {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  body {
+    background-image: none !important;
+    color: #111827 !important;
+  }
+
+  .report-print-root,
+  .report-print-content {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    overflow: visible !important;
+    background: #fff !important;
+    color: #111827 !important;
+  }
+
+  .report-print-root * {
+    color: #111827 !important;
+    background-color: transparent !important;
+    border-color: #cbd5e1 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  .report-print-root aside {
+    display: none !important;
+  }
+
+  .report-print-root a {
+    overflow-wrap: anywhere !important;
+    text-decoration: underline !important;
+  }
+
+  .report-print-root table {
+    width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+  }
+
+  .report-print-root th,
+  .report-print-root td {
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
+
+  .report-print-root thead {
+    display: table-header-group;
+  }
+
+  .report-print-root tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .report-print-root .overflow-x-auto {
+    overflow: visible !important;
+  }
+
+  .report-profile-item {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

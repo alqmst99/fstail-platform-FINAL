@@ -30,8 +30,8 @@ export default async function ReportDetailPage({
   if (!report) notFound();
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between border-b border-surface-700 px-6 py-4">
+    <div className="flex h-full flex-col print:block print:h-auto">
+      <div className="flex items-center justify-between border-b border-surface-700 px-6 py-4 print:hidden">
         <div className="flex items-center gap-3">
           <Link
             href="/reports"
@@ -44,7 +44,7 @@ export default async function ReportDetailPage({
         </div>
       </div>
 
-      <div className="flex-1 overflow-auto">
+      <div className="flex-1 overflow-auto print:overflow-visible">
         <ReportDetailClient report={report} />
       </div>
     </div>
