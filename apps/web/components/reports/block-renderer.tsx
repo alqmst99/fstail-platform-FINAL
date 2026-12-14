@@ -3,6 +3,7 @@
 
 import { GRADE_COLORS, GRADE_LABELS, type Grade } from '../../lib/audit-api';
 import type { ReportBlock } from '../../lib/reports-api';
+import { getAuditPackage, parseAuditChecklist } from '../../lib/audit-packages';
 
 interface BlockRendererProps {
   blocks: ReportBlock[];
@@ -155,6 +156,8 @@ function AuditSummaryBlock({
   const scoreScale = data['scoreScale'] === 100 ? 100 : 10;
   const sections = (data['sections'] as any[]) ?? [];
   const color = grade ? GRADE_COLORS[grade] : '#64748b';
+  const auditPackage = getAuditPackage(typeof data['auditPackageId'] === 'string' ? data['auditPackageId'] : undefined);
+  const checklist = parseAuditChecklist(typeof data['auditChecklistJson'] === 'string' ? data['auditChecklistJson'] : undefined);
 
   return (
     <div className="rounded-lg border border-surface-700 bg-surface-800 overflow-hidden">
@@ -190,6 +193,31 @@ function AuditSummaryBlock({
       <p className="border-b border-surface-700 bg-amber-500/10 px-5 py-3 text-xs text-amber-100">
         {String(data['disclaimer'] ?? 'Revisión de información pública; no es una auditoría de seguridad.')}
       </p>
+
+      {auditPackage && (
+        <section className="border-b border-surface-700 px-5 py-4">
+          <h4 className="text-sm font-semibold text-surface-100">
+            {auditPackage.label} · {auditPackage.price}
+          </h4>
+          {checklist.error && <p className="mt-2 text-xs text-amber-200">{checklist.error}</p>}
+          {!checklist.error && (
+            <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+              {auditPackage.fields.flatMap((field) => {
+                const value = checklist.values[field.key];
+                if (!value) return [];
+                return (
+                  <div key={field.key} className="report-profile-item min-w-0 border-b border-surface-700/70 pb-2">
+                    <dt className="text-xs font-medium text-surface-400">{field.label}</dt>
+                    <dd className="mt-1 whitespace-pre-wrap break-words text-sm text-surface-200">
+                      {field.kind === 'checkbox' && value === 'true' ? 'Confirmado' : value}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          )}
+        </section>
+      )}
 
       {/* Section scores */}
       {sections.length > 0 && (

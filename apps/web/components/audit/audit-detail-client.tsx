@@ -9,6 +9,13 @@ import { ScoreDisplay } from './score-display';
 import { auditApi, type AuditDetail } from '../../lib/audit-api';
 import { clientsApi, projectsApi, type Client, type Project } from '../../lib/crm-api';
 import { useAuth } from '../../lib/use-auth';
+import {
+  AUDIT_DETAILED_GUIDE_URL,
+  AUDIT_PACKAGES,
+  getAuditPackage,
+  parseAuditChecklist,
+  selectAuditChecklistFields,
+} from '../../lib/audit-packages';
 
 const PUBLIC_AUDIT_DISCLAIMER = 'revisión de información pública, no es auditoría de seguridad';
 const INPUT =
@@ -19,6 +26,7 @@ interface AuditDetailClientProps {
 }
 
 export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProps) {
+  const initialChecklist = parseAuditChecklist(initialAudit.generalInfo.auditChecklistJson);
   const [audit, setAudit] = useState<AuditDetail>(initialAudit);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -33,17 +41,21 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
   const [clientId, setClientId] = useState(initialAudit.client?.id ?? '');
   const [projectId, setProjectId] = useState(initialAudit.project?.id ?? '');
   const [generalInfoDraft, setGeneralInfoDraft] = useState<Record<string, string>>({
+    ...initialAudit.generalInfo,
     websiteUrl: initialAudit.generalInfo.websiteUrl ?? '',
     industry: initialAudit.generalInfo.industry ?? '',
     objective: initialAudit.generalInfo.objective ?? '',
     context: initialAudit.generalInfo.context ?? '',
     disclaimer: initialAudit.generalInfo.disclaimer ?? PUBLIC_AUDIT_DISCLAIMER,
   });
+  const [auditChecklistDraft, setAuditChecklistDraft] = useState<Record<string, string>>(initialChecklist.values);
+  const [auditChecklistError, setAuditChecklistError] = useState(initialChecklist.error ?? '');
   const router = useRouter();
   const { user } = useAuth();
 
   const isDone = audit.status === 'DONE' || audit.status === 'ARCHIVED';
   const canReopen = user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
+  const selectedAuditPackage = getAuditPackage(generalInfoDraft.auditPackageId);
 
   useEffect(() => {
     Promise.all([
@@ -67,6 +79,8 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
 
   function exportCsv() {
     const info = audit.generalInfo ?? {};
+    const auditPackage = getAuditPackage(info.auditPackageId);
+    const checklist = parseAuditChecklist(info.auditChecklistJson);
     const rows = [
       ['Auditoría', 'Cliente', 'Sitio web', 'Industria', 'Objetivo', 'Contexto', 'Disclaimer', 'Herramienta', 'Completada', 'Puntaje sobre 10', 'Hallazgos y recomendaciones', 'Evidencias'],
       ...audit.sections.map((section) => [
@@ -83,6 +97,24 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
         section.observations,
         (section.evidenceUrls ?? []).join('\n'),
       ]),
+      ...(auditPackage?.fields.flatMap((field) => {
+        const value = checklist.values[field.key];
+        if (!value) return [];
+        return [[
+          audit.title,
+          audit.client?.name ?? '',
+          info.websiteUrl ?? '',
+          info.industry ?? '',
+          info.objective ?? '',
+          info.context ?? '',
+          info.disclaimer ?? PUBLIC_AUDIT_DISCLAIMER,
+          auditPackage.label,
+          '',
+          '',
+          `${field.label}: ${field.kind === 'checkbox' && value === 'true' ? 'Confirmado' : value}`,
+          '',
+        ]];
+      }) ?? []),
     ];
     const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(';')).join('\r\n')}`;
     downloadFile(`${exportName(audit.title)}.csv`, 'text/csv;charset=utf-8', csv);
@@ -105,9 +137,25 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
       ...(audit.generalInfo ?? {}),
     };
     for (const [field, rawValue] of Object.entries(info)) {
+      if (field === 'auditChecklistJson') continue;
       splitExcelText(String(rawValue ?? '')).forEach((value, index) => {
         infoSheet.addRow({ field, part: index + 1, value });
       });
+    }
+    const auditPackage = getAuditPackage(audit.generalInfo.auditPackageId);
+    const checklist = parseAuditChecklist(audit.generalInfo.auditChecklistJson);
+    if (auditPackage) {
+      infoSheet.addRow({ field: 'Plan de auditoría', part: 1, value: `${auditPackage.label} · ${auditPackage.price}` });
+      for (const field of auditPackage.fields) {
+        const value = checklist.values[field.key];
+        if (value) {
+          infoSheet.addRow({
+            field: field.label,
+            part: 1,
+            value: field.kind === 'checkbox' && value === 'true' ? 'Confirmado' : value,
+          });
+        }
+      }
     }
 
     const sectionsSheet = workbook.addWorksheet('Secciones');
@@ -168,11 +216,25 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
 
   async function saveMetadata(event: FormEvent) {
     event.preventDefault();
+    if (auditChecklistError) {
+      setMetadataError(auditChecklistError);
+      return;
+    }
     setSavingMetadata(true);
     setMetadataError('');
     setMetadataNotice('');
+    const packageForSave = getAuditPackage(generalInfoDraft.auditPackageId);
+    const updatedGeneralInfo = {
+      ...generalInfoDraft,
+      ...(generalInfoDraft.auditPackageId && {
+        auditChecklistJson: packageForSave
+          ? JSON.stringify(selectAuditChecklistFields(packageForSave, auditChecklistDraft))
+          : generalInfoDraft.auditChecklistJson,
+      }),
+      disclaimer: PUBLIC_AUDIT_DISCLAIMER,
+    };
     const generalInfo = Object.fromEntries(
-      Object.entries({ ...generalInfoDraft, disclaimer: PUBLIC_AUDIT_DISCLAIMER })
+      Object.entries(updatedGeneralInfo)
         .filter(([, value]) => value.trim()),
     );
     try {
@@ -188,12 +250,16 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
       setClientId(updated.client?.id ?? '');
       setProjectId(updated.project?.id ?? '');
       setGeneralInfoDraft({
+        ...updated.generalInfo,
         websiteUrl: updated.generalInfo.websiteUrl ?? '',
         industry: updated.generalInfo.industry ?? '',
         objective: updated.generalInfo.objective ?? '',
         context: updated.generalInfo.context ?? '',
         disclaimer: updated.generalInfo.disclaimer ?? PUBLIC_AUDIT_DISCLAIMER,
       });
+      const savedChecklist = parseAuditChecklist(updated.generalInfo.auditChecklistJson);
+      setAuditChecklistDraft(savedChecklist.values);
+      setAuditChecklistError(savedChecklist.error ?? '');
       setMetadataNotice('Cambios guardados.');
       router.refresh();
     } catch (err: unknown) {
@@ -283,12 +349,101 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
             </div>
             {metadataError && <p role="alert" className="rounded-lg border border-red-400/40 bg-red-950/50 px-3 py-2 text-sm text-red-200">{metadataError}</p>}
             {reopenError && <p role="alert" className="rounded-lg border border-red-400/40 bg-red-950/50 px-3 py-2 text-sm text-red-200">{reopenError}</p>}
+            {auditChecklistError && <p role="alert" className="rounded-lg border border-amber-400/40 bg-amber-950/50 px-3 py-2 text-sm text-amber-100">{auditChecklistError}</p>}
             {metadataNotice && <p role="status" className="text-sm text-emerald-300">{metadataNotice}</p>}
             <label className="block text-xs font-medium text-surface-300">Título<input required minLength={3} maxLength={200} value={titleDraft} onChange={(event) => setTitleDraft(event.target.value)} className={`${INPUT} mt-1.5`} /></label>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-xs font-medium text-surface-300">Cliente<select value={clientId} onChange={(event) => setClientId(event.target.value)} className={`${INPUT} mt-1.5`}><option value="">Sin cliente</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
               <label className="block text-xs font-medium text-surface-300">Proyecto<select value={projectId} onChange={(event) => setProjectId(event.target.value)} className={`${INPUT} mt-1.5`}><option value="">Sin proyecto</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label>
             </div>
+            <label className="block text-xs font-medium text-surface-300">
+              Tipo de auditoría
+              <select
+                value={generalInfoDraft.auditPackageId ?? ''}
+                onChange={(event) => setGeneralInfoDraft((current) => ({ ...current, auditPackageId: event.target.value }))}
+                className={`${INPUT} mt-1.5`}
+              >
+                <option value="">Sin plan asignado</option>
+                {AUDIT_PACKAGES.map((auditPackage) => <option key={auditPackage.id} value={auditPackage.id}>{auditPackage.label}</option>)}
+              </select>
+            </label>
+            {selectedAuditPackage && (
+              <fieldset className="space-y-3 rounded-lg border border-surface-700 bg-surface-950/70 p-4">
+                <legend className="px-1 text-xs font-semibold text-surface-100">
+                  {selectedAuditPackage.label} · {selectedAuditPackage.price}
+                </legend>
+                <p className="text-xs leading-relaxed text-surface-300">{selectedAuditPackage.description}</p>
+                {selectedAuditPackage.authorizationRequired && (
+                  <p className="rounded-md border border-amber-400/40 bg-amber-500/10 p-3 text-xs text-amber-100">
+                    Requiere NDA y autorización escrita. No pegues credenciales ni ejecutes pruebas fuera del alcance acordado.
+                  </p>
+                )}
+                <div className="space-y-3">
+                  {selectedAuditPackage.fields.map((field) => (
+                    <label key={field.key} className="block text-xs font-medium text-surface-300">
+                      {field.kind === 'checkbox' ? (
+                        <span className="flex items-start gap-2">
+                          <input
+                            type="checkbox"
+                            checked={auditChecklistDraft[field.key] === 'true'}
+                            onChange={(event) => setAuditChecklistDraft((current) => ({
+                              ...current,
+                              [field.key]: event.target.checked ? 'true' : 'false',
+                            }))}
+                            className="mt-0.5 accent-amber-400"
+                          />
+                          <span>{field.label}</span>
+                        </span>
+                      ) : (
+                        <>
+                          {field.label}
+                          <textarea
+                            value={auditChecklistDraft[field.key] ?? ''}
+                            onChange={(event) => setAuditChecklistDraft((current) => ({
+                              ...current,
+                              [field.key]: event.target.value,
+                            }))}
+                            maxLength={20000}
+                            rows={3}
+                            placeholder={field.hint}
+                            className={`${INPUT} mt-1.5 resize-y`}
+                          />
+                        </>
+                      )}
+                      {field.kind === 'checkbox' && (
+                        <span className="mt-1 block pl-6 font-normal text-surface-400">{field.hint}</span>
+                      )}
+                    </label>
+                  ))}
+                </div>
+                <div className="border-t border-surface-700 pt-3">
+                  <h3 className="text-xs font-semibold text-surface-100">Páginas y referencias para este plan</h3>
+                  <ul className="mt-2 space-y-2">
+                    {selectedAuditPackage.resources.map((resource) => (
+                      <li key={resource.url} className="text-xs">
+                        <p className="font-medium text-surface-100">{resource.label}</p>
+                        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                          <a href={resource.url} target="_blank" rel="noopener noreferrer" className="text-sky-300 underline underline-offset-2 hover:text-sky-200">
+                            Abrir herramienta ↗
+                          </a>
+                          <a href={AUDIT_DETAILED_GUIDE_URL} target="_blank" rel="noopener noreferrer" className="text-surface-300 underline underline-offset-2 hover:text-surface-100">
+                            Ver guía completa →
+                          </a>
+                        </div>
+                        {resource.note && <p className="mt-0.5 text-surface-400">{resource.note}</p>}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="mt-3 border-t border-surface-700 pt-3">
+                    <p className="text-xs font-semibold text-surface-100">Revisión manual · UX & conversión</p>
+                    <p className="mt-1 text-surface-400">Páginas públicas seleccionadas; sin login, envío de formularios ni rastreo masivo.</p>
+                    <a href={AUDIT_DETAILED_GUIDE_URL} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs text-sky-300 underline underline-offset-2 hover:text-sky-200">
+                      Ver guía completa →
+                    </a>
+                  </div>
+                </div>
+              </fieldset>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-xs font-medium text-surface-300">Sitio web<input type="url" value={generalInfoDraft.websiteUrl} onChange={(event) => setGeneralInfoDraft((current) => ({ ...current, websiteUrl: event.target.value }))} className={`${INPUT} mt-1.5`} /></label>
               <label className="block text-xs font-medium text-surface-300">Rubro<input value={generalInfoDraft.industry} onChange={(event) => setGeneralInfoDraft((current) => ({ ...current, industry: event.target.value }))} className={`${INPUT} mt-1.5`} /></label>

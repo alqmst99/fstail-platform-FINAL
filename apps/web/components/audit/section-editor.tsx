@@ -4,6 +4,7 @@
 
 import { useState, useCallback } from 'react';
 import { auditApi, GRADE_COLORS, type AuditSection, type AuditDetail } from '../../lib/audit-api';
+import { AUDIT_DETAILED_GUIDE_URL } from '../../lib/audit-packages';
 
 interface GuidanceResource {
   label: string;
@@ -24,6 +25,10 @@ const SECTION_GUIDANCE: Record<string, { purpose: string; steps: string[]; resou
   sslPublic: {
     purpose: 'Observá si el dominio público presenta HTTPS y un certificado vigente en el navegador.',
     steps: ['Abrí el dominio público con HTTPS.', 'Anotá solo el estado visible del certificado y la fecha.', 'No pruebes configuraciones, puertos ni vulnerabilidades.'],
+    resources: [{
+      label: 'Chrome · comprobar HTTPS visible',
+      url: 'https://support.google.com/chrome/answer/95617',
+    }],
   },
   contactConversion: {
     purpose: 'Revisá si un cliente puede solicitar un turno, reserva o consulta desde la página pública.',
@@ -32,24 +37,23 @@ const SECTION_GUIDANCE: Record<string, { purpose: string; steps: string[]; resou
   businessProfile: {
     purpose: 'Compara la información pública del perfil comercial con la que publica el propio negocio.',
     steps: ['Anotá la URL pública del perfil y fecha de consulta.', 'Compara nombre comercial, ubicación y web; registra reseñas y respuestas visibles.', 'Respetá términos de la plataforma; no automatices extracción de reseñas.'],
+    resources: [{ label: 'Google Maps', url: 'https://maps.google.com/' }],
   },
   seoBasics: {
     purpose: 'Revisión manual de señales SEO on-page en páginas públicas seleccionadas.',
     steps: ['Revisá título, descripción, encabezados, enlaces y texto alternativo visibles.', 'Anotá solo ejemplos observados en la página, sin rastreo masivo.', 'Diferenciá observaciones de inferencias y agregá la URL fuente.'],
-    resources: [{
-      label: 'Abrir LibreCrawl (crawler SEO gratuito y open source)',
-      url: 'https://github.com/PhialsBasement/LibreCrawl',
-      note: 'Usalo solo en sitios propios o con autorización explícita. No rastrees prospectos ni hagas rastreos masivos.',
-    }],
+    resources: [
+      { label: 'Google Lighthouse · documentación gratuita', url: 'https://developer.chrome.com/docs/lighthouse/overview/', note: 'Analiza una página seleccionada; no rastrea el sitio completo.' },
+      { label: 'Nu Html Checker · validar una página', url: 'https://validator.w3.org/nu/', note: 'Usalo sobre una URL por vez; no actives rastreos recursivos.' },
+    ],
   },
   accessibilityPublic: {
     purpose: 'Observá contraste, legibilidad y accesibilidad visible sin afirmar certificación WCAG.',
     steps: ['Probá zoom, foco de teclado, etiquetas y tamaño del texto en páginas seleccionadas.', 'Anotá problemas de contraste o interacción que se puedan reproducir visualmente.', 'Presentá los hallazgos como observaciones, no como certificación.'],
-    resources: [{
-      label: 'Abrir WAVE (evaluación gratuita de accesibilidad)',
-      url: 'https://wave.webaim.org/',
-      note: 'Ingresá únicamente URLs públicas; el análisis se procesa en un servicio externo.',
-    }],
+    resources: [
+      { label: 'WAVE · evaluación de accesibilidad', url: 'https://wave.webaim.org/', note: 'Solo URLs públicas; el análisis se procesa en un servicio externo.' },
+      { label: 'WebAIM · verificador de contraste', url: 'https://webaim.org/resources/contrastchecker/' },
+    ],
   },
   pageIntegrity: {
     purpose: 'Revisión limitada a enlaces visibles seleccionados y vigencia aparente del contenido.',
@@ -58,18 +62,25 @@ const SECTION_GUIDANCE: Record<string, { purpose: string; steps: string[]; resou
   analyticsVisible: {
     purpose: 'Registra si la página HTML pública muestra identificadores de analítica o píxeles.',
     steps: ['Inspeccioná únicamente HTML y scripts cargados públicamente.', 'Anotá el nombre/identificador visible y la URL de referencia.', 'No intentes acceder a cuentas, dashboards ni datos de usuarios.'],
+    resources: [{ label: 'BuiltWith · tecnologías y analítica visibles', url: 'https://builtwith.com/', note: 'Consulta individual; no cargues listas ni uses funciones de monitoreo.' }],
   },
   stackPublic: {
     purpose: 'Anotá tecnologías que se identifican en una página pública mediante una interfaz permitida.',
     steps: ['Usá una revisión manual o herramienta con términos revisados.', 'Registra solo tecnología y fuente; evita inferir versiones sensibles.', 'No intentes enumerar endpoints, plugins privados ni rutas protegidas.'],
+    resources: [
+      { label: 'BuiltWith · stack y tecnologías', url: 'https://builtwith.com/', note: 'Consulta individual; revisá los límites de la cuenta gratis.' },
+      { label: 'Wappalyzer · consulta gratuita', url: 'https://www.wappalyzer.com/lookup/', note: 'Requiere cuenta para algunas funciones; evitá consultas masivas.' },
+    ],
   },
   builtwith: {
     purpose: 'Mapeá CMS, frameworks, analytics, píxeles, CRM, email, CDN, hosting y tecnologías desactualizadas.',
     steps: ['Ingresá el dominio sin https:// en BuiltWith.', 'Revisá Analytics, Widgets, CDN, Frameworks y Payment.', 'Anotá tecnologías, versiones visibles y scripts redundantes.'],
+    resources: [{ label: 'Abrir BuiltWith', url: 'https://builtwith.com/' }],
   },
   whois: {
     purpose: 'Revisá antigüedad, vencimiento, registrador y configuración del dominio.',
     steps: ['Consultá los datos WHOIS del dominio.', 'Registrá fechas, registrador, nameservers y datos públicos.', 'Señalá vencimientos próximos o configuraciones inconsistentes.'],
+    resources: [{ label: 'ICANN Lookup · datos del dominio', url: 'https://lookup.icann.org/en' }],
   },
   ssl: {
     purpose: 'Sección heredada; limitate al estado HTTPS y certificado visible en el navegador.',
@@ -86,15 +97,22 @@ const SECTION_GUIDANCE: Record<string, { purpose: string; steps: string[]; resou
   technicalSeo: {
     purpose: 'Sección heredada; el flujo actual limita SEO a páginas públicas seleccionadas.',
     steps: ['No ejecutes rastreos masivos ni descargas.', 'Revisá manualmente solo una página pública relevante.', 'Registrá la URL exacta y el hallazgo observable.'],
-    resources: [{
-      label: 'LibreCrawl — alternativa gratuita para sitios propios o autorizados',
-      url: 'https://github.com/PhialsBasement/LibreCrawl',
-      note: 'No usar para rastrear prospectos ni en lote; respetá robots.txt, términos y autorización.',
-    }],
+    resources: [
+      {
+        label: 'LibreCrawl · alternativa gratuita a Screaming Frog',
+        url: 'https://github.com/PhialsBasement/LibreCrawl',
+        note: 'Solo en sitios propios o autorizados; respetá robots.txt y límites, sin rastreos masivos.',
+      },
+      { label: 'Google Lighthouse · documentación gratuita', url: 'https://developer.chrome.com/docs/lighthouse/overview/' },
+    ],
   },
   accessibility: {
     purpose: 'Revisión manual de accesibilidad visible; no es certificación WCAG.',
     steps: ['Probá zoom, teclado, legibilidad y contraste en páginas seleccionadas.', 'Anotá observaciones que puedan reproducirse visualmente.', 'No afirmes conformidad normativa sin evaluación especializada.'],
+    resources: [
+      { label: 'WAVE · evaluación de accesibilidad', url: 'https://wave.webaim.org/' },
+      { label: 'WebAIM · verificador de contraste', url: 'https://webaim.org/resources/contrastchecker/' },
+    ],
   },
   uxConversion: {
     purpose: 'Evaluá claridad, confianza y fricción en los recorridos principales.',
@@ -332,9 +350,15 @@ function SectionCard({ section, guidance, disabled, onChange, onChangeAndSave, o
             <ul className="mt-3 space-y-2 border-t border-surface-700 pt-3">
               {guidance.resources.map((resource) => (
                 <li key={resource.url}>
-                  <a href={resource.url} target="_blank" rel="noopener noreferrer" className="font-medium text-sky-300 underline underline-offset-2 hover:text-sky-200">
-                    {resource.label} ↗
-                  </a>
+                  <p className="font-medium text-surface-100">{resource.label}</p>
+                  <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                    <a href={resource.url} target="_blank" rel="noopener noreferrer" className="text-sky-300 underline underline-offset-2 hover:text-sky-200">
+                      Abrir herramienta ↗
+                    </a>
+                    <a href={AUDIT_DETAILED_GUIDE_URL} target="_blank" rel="noopener noreferrer" className="text-surface-300 underline underline-offset-2 hover:text-surface-100">
+                      Ver guía completa →
+                    </a>
+                  </div>
                   {resource.note && <p className="mt-1 text-surface-300">{resource.note}</p>}
                 </li>
               ))}

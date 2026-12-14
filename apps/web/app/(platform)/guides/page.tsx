@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { SERVICE_PACKAGES, formatUsd } from '../../../lib/prospect-pricing';
+import { AUDIT_DETAILED_GUIDE_URL, AUDIT_PACKAGES } from '../../../lib/audit-packages';
 
 const DOCUMENTS = [
   {
@@ -88,6 +89,55 @@ export default function GuidesPage() {
           <p className="mt-3 text-xs leading-relaxed text-surface-300">
             LibreCrawl es para sitios propios o con autorización explícita; no lo uses para rastrear prospectos ni en lote. Revisá siempre términos y robots.txt.
           </p>
+        </div>
+      </section>
+
+      <section aria-labelledby="audit-tool-links" className="space-y-4">
+        <div>
+          <h2 id="audit-tool-links" className="text-lg font-semibold text-surface-100">Herramientas por tipo de auditoría</h2>
+          <p className="mt-1 text-sm text-surface-300">
+            Enlaces y campos alineados con la guía de planes y entregables. Abrí las herramientas individualmente; no hagas rastreos masivos ni envíes formularios de terceros.
+          </p>
+        </div>
+        <div className="grid gap-4 xl:grid-cols-2">
+          {AUDIT_PACKAGES.map((auditPackage) => (
+            <article key={auditPackage.id} className="rounded-xl border border-surface-700 bg-surface-900/80 p-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="font-semibold text-surface-100">{auditPackage.label}</h3>
+                <span className="text-sm font-semibold text-gold-200">{auditPackage.price}</span>
+              </div>
+              <p className="mt-2 text-sm leading-relaxed text-surface-300">{auditPackage.description}</p>
+              <p className="mt-2 text-xs leading-relaxed text-surface-400">{auditPackage.deliverable}</p>
+              <ul className="mt-4 space-y-3 border-t border-surface-700 pt-3">
+                {auditPackage.resources.map((resource) => (
+                  <li key={resource.url}>
+                    <p className="text-sm font-medium text-surface-100">{resource.label}</p>
+                    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                      <a href={resource.url} target="_blank" rel="noopener noreferrer" className="text-sm text-sky-300 underline underline-offset-2 hover:text-sky-200">
+                        Abrir herramienta ↗
+                      </a>
+                      <a href={AUDIT_DETAILED_GUIDE_URL} target="_blank" rel="noopener noreferrer" className="text-sm text-surface-300 underline underline-offset-2 hover:text-surface-100">
+                        Ver guía completa →
+                      </a>
+                    </div>
+                    {resource.note && <p className="mt-0.5 text-xs text-surface-400">{resource.note}</p>}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-4 border-t border-surface-700 pt-3">
+                <p className="text-sm font-medium text-surface-100">Revisión manual · UX & conversión</p>
+                <p className="mt-1 text-xs text-surface-400">Recorré páginas públicas seleccionadas; no inicies sesión, no envíes formularios ni hagas rastreos masivos.</p>
+                <a href={AUDIT_DETAILED_GUIDE_URL} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-sm text-sky-300 underline underline-offset-2 hover:text-sky-200">
+                  Ver guía completa →
+                </a>
+              </div>
+              {auditPackage.authorizationRequired && (
+                <p className="mt-4 rounded-lg border border-amber-400/40 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-100">
+                  Requiere NDA y autorización escrita con alcance delimitado. Los enlaces son referencias documentales; esta plataforma no ejecuta escaneos técnicos.
+                </p>
+              )}
+            </article>
+          ))}
         </div>
       </section>
 

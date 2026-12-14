@@ -67,6 +67,17 @@ export class AuditSectionDto {
 // ── General info ─────────────────────────────────────────────────────
 
 export class AuditGeneralInfoDto {
+  @ApiPropertyOptional({ enum: ['free', 'express', 'pro', 'technical'] })
+  @IsOptional()
+  @IsIn(['free', 'express', 'pro', 'technical'])
+  auditPackageId?: string;
+
+  @ApiPropertyOptional({ description: 'JSON-encoded package-specific audit fields' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500000)
+  auditChecklistJson?: string;
+
   @ApiPropertyOptional({ example: 'https://acme.com' })
   @IsOptional()
   @IsUrl()

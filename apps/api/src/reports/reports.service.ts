@@ -274,6 +274,7 @@ export class ReportsService {
     for (const audit of audits) {
       const sections = ((audit.sections ?? []) as any[]).filter((section) => section.enabled !== false);
       const scoreResult = calculateScore(sections);
+      const generalInfo = (audit.generalInfo ?? {}) as Record<string, unknown>;
 
       blocks.push({
         type: 'audit_summary',
@@ -285,7 +286,9 @@ export class ReportsService {
           status:       audit.status,
           finalScore:   audit.finalScore === null ? null : Math.round(audit.finalScore * 10),
           scoreScale:   100,
-          disclaimer:   (audit.generalInfo as any)?.disclaimer
+          auditPackageId: generalInfo['auditPackageId'] ?? null,
+          auditChecklistJson: generalInfo['auditChecklistJson'] ?? null,
+          disclaimer:   generalInfo['disclaimer']
             ?? 'revisión de información pública, no es auditoría de seguridad',
           grade:        scoreResult.grade,
           sections:     sections.map((s: any) => ({
