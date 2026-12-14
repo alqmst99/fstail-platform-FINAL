@@ -3,6 +3,7 @@
 // All calls go through the base request() in api.ts (auth, cookie, refresh handled there).
 
 import { request } from './api';
+import type { OsintResearch } from './osint-research';
 
 type ClientStatus = 'LEAD' | 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
 type ProjectStatus = 'ACTIVE' | 'COMPLETED' | 'ON_HOLD' | 'CANCELLED';
@@ -51,6 +52,7 @@ export interface ProspectMetadata extends Record<string, unknown> {
   domain?: string;
   confidenceScore?: number | null;
   fieldCitations?: string;
+  osintResearch?: OsintResearch;
   googleBusinessUrl?: string;
   reviewsScore?: number | null;
   reviewsCount?: number | null;

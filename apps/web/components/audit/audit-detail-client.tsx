@@ -2,12 +2,11 @@
 // apps/web/components/audit/audit-detail-client.tsx
 // Owns the mutable audit state — score ring updates live as sections are saved.
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { SectionEditor } from './section-editor';
 import { ScoreDisplay } from './score-display';
 import { auditApi, type AuditDetail } from '../../lib/audit-api';
-import { clientsApi, projectsApi, type Client, type Project } from '../../lib/crm-api';
 import { useAuth } from '../../lib/use-auth';
 import {
   AUDIT_DETAILED_GUIDE_URL,
@@ -22,7 +21,7 @@ import {
 
 const PUBLIC_AUDIT_DISCLAIMER = 'revisión de información pública, no es auditoría de seguridad';
 const INPUT =
-  'w-full rounded-lg border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-100 placeholder:text-surface-400 outline-none focus:border-gold-500';
+  'w-full rounded-lg border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder:text-surface-300 outline-none focus:border-gold-500';
 
 interface AuditDetailClientProps {
   audit: AuditDetail;
@@ -35,22 +34,10 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
   const [submitError, setSubmitError] = useState('');
   const [reopening, setReopening] = useState(false);
   const [reopenError, setReopenError] = useState('');
-  const [metadataError, setMetadataError] = useState('');
-  const [metadataNotice, setMetadataNotice] = useState('');
-  const [savingMetadata, setSavingMetadata] = useState(false);
-  const [clients, setClients] = useState<Client[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [titleDraft, setTitleDraft] = useState(initialAudit.title);
-  const [clientId, setClientId] = useState(initialAudit.client?.id ?? '');
-  const [projectId, setProjectId] = useState(initialAudit.project?.id ?? '');
-  const [generalInfoDraft, setGeneralInfoDraft] = useState<Record<string, string>>({
-    ...initialAudit.generalInfo,
-    websiteUrl: initialAudit.generalInfo.websiteUrl ?? '',
-    industry: initialAudit.generalInfo.industry ?? '',
-    objective: initialAudit.generalInfo.objective ?? '',
-    context: initialAudit.generalInfo.context ?? '',
-    disclaimer: initialAudit.generalInfo.disclaimer ?? PUBLIC_AUDIT_DISCLAIMER,
-  });
+  const [packageError, setPackageError] = useState('');
+  const [packageNotice, setPackageNotice] = useState('');
+  const [savingPackage, setSavingPackage] = useState(false);
+  const [auditPackageId, setAuditPackageId] = useState(initialAudit.generalInfo.auditPackageId ?? '');
   const [auditChecklistDraft, setAuditChecklistDraft] = useState<Record<string, string>>(initialChecklist.values);
   const [auditChecklistError, setAuditChecklistError] = useState(initialChecklist.error ?? '');
   const router = useRouter();
@@ -58,20 +45,8 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
 
   const isDone = audit.status === 'DONE' || audit.status === 'ARCHIVED';
   const canReopen = user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
-  const selectedAuditPackage = getAuditPackage(generalInfoDraft.auditPackageId);
-  const additionalPackageFields = getAuditPackageAdditionalFields(generalInfoDraft.auditPackageId);
-
-  useEffect(() => {
-    Promise.all([
-      clientsApi.list({ page: 1, pageSize: 100 }),
-      projectsApi.list({ page: 1, pageSize: 100 }),
-    ]).then(([clientResult, projectResult]) => {
-      setClients(clientResult.data);
-      setProjects(projectResult.data);
-    }).catch((err: unknown) => {
-      setMetadataError(err instanceof Error ? err.message : 'No se pudieron cargar clientes y proyectos.');
-    });
-  }, []);
+  const selectedAuditPackage = getAuditPackage(auditPackageId);
+  const additionalPackageFields = getAuditPackageAdditionalFields(auditPackageId);
 
   function exportJson() {
     downloadFile(
@@ -218,51 +193,44 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
     }
   }
 
-  async function saveMetadata(event: FormEvent) {
+  async function saveAuditPackage(event: FormEvent) {
     event.preventDefault();
     if (auditChecklistError) {
-      setMetadataError(auditChecklistError);
+      setPackageError(auditChecklistError);
       return;
     }
-    setMetadataError('');
-    setMetadataNotice('');
-    const packageForSave = getAuditPackage(generalInfoDraft.auditPackageId);
-    if (isDone && packageForSave && packageForSave.id !== audit.generalInfo.auditPackageId) {
-      setMetadataError('Reabrí la auditoría antes de cambiar el tipo para actualizar el checklist asociado.');
+    setPackageError('');
+    setPackageNotice('');
+    const packageForSave = getAuditPackage(auditPackageId);
+    if (isDone && auditPackageId !== (audit.generalInfo.auditPackageId ?? '')) {
+      setPackageError('Reabrí la auditoría antes de cambiar el tipo para actualizar el checklist asociado.');
       return;
     }
     if (
       packageForSave?.authorizationRequired &&
       (auditChecklistDraft.authorizationConfirmed !== 'true' || !auditChecklistDraft.authorizedScope?.trim())
     ) {
-      setMetadataError('La auditoría técnica requiere confirmar el NDA y completar el alcance autorizado.');
+      setPackageError('La auditoría técnica requiere confirmar el NDA y completar el alcance autorizado.');
       return;
     }
-    setSavingMetadata(true);
-    const previousChecklist = parseAuditChecklist(generalInfoDraft.auditChecklistJson);
-    const updatedGeneralInfo = {
-      ...generalInfoDraft,
-      ...(generalInfoDraft.auditPackageId && {
-        auditChecklistJson: packageForSave
-          ? JSON.stringify({
-            ...previousChecklist.values,
-            ...selectAuditChecklistFields(packageForSave, auditChecklistDraft),
-          })
-          : generalInfoDraft.auditChecklistJson,
+    setSavingPackage(true);
+    const previousChecklist = parseAuditChecklist(audit.generalInfo.auditChecklistJson);
+    const updatedGeneralInfo: Record<string, string> = {
+      ...audit.generalInfo,
+      auditChecklistJson: JSON.stringify({
+        ...previousChecklist.values,
+        ...(packageForSave ? selectAuditChecklistFields(packageForSave, auditChecklistDraft) : {}),
       }),
       disclaimer: PUBLIC_AUDIT_DISCLAIMER,
     };
+    if (auditPackageId) updatedGeneralInfo.auditPackageId = auditPackageId;
+    else delete updatedGeneralInfo.auditPackageId;
     const generalInfo = Object.fromEntries(
       Object.entries(updatedGeneralInfo)
         .filter(([, value]) => value.trim()),
     );
     try {
-      await auditApi.update(audit.id, {
-        title: titleDraft.trim(),
-        clientId: clientId || null,
-        projectId: projectId || null,
-        generalInfo,
-      });
+      await auditApi.update(audit.id, { generalInfo });
       let updated = await auditApi.get(audit.id);
       if (!isDone && packageForSave && packageForSave.id !== audit.generalInfo.auditPackageId) {
         const configuredSections = configureAuditSections(updated.sections, packageForSave.id);
@@ -272,26 +240,15 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
         }
       }
       setAudit(updated);
-      setTitleDraft(updated.title);
-      setClientId(updated.client?.id ?? '');
-      setProjectId(updated.project?.id ?? '');
-      setGeneralInfoDraft({
-        ...updated.generalInfo,
-        websiteUrl: updated.generalInfo.websiteUrl ?? '',
-        industry: updated.generalInfo.industry ?? '',
-        objective: updated.generalInfo.objective ?? '',
-        context: updated.generalInfo.context ?? '',
-        disclaimer: updated.generalInfo.disclaimer ?? PUBLIC_AUDIT_DISCLAIMER,
-      });
+      setAuditPackageId(updated.generalInfo.auditPackageId ?? '');
       const savedChecklist = parseAuditChecklist(updated.generalInfo.auditChecklistJson);
       setAuditChecklistDraft(savedChecklist.values);
       setAuditChecklistError(savedChecklist.error ?? '');
-      setMetadataNotice('Cambios guardados.');
-      router.refresh();
+      setPackageNotice('Tipo y campos guardados.');
     } catch (err: unknown) {
-      setMetadataError(err instanceof Error ? err.message : 'No se pudieron guardar los datos de la auditoría.');
+      setPackageError(err instanceof Error ? err.message : 'No se pudo guardar el tipo de auditoría.');
     } finally {
-      setSavingMetadata(false);
+      setSavingPackage(false);
     }
   }
 
@@ -303,8 +260,7 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
       await auditApi.reopen(audit.id);
       const updated = await auditApi.get(audit.id);
       setAudit(updated);
-      setTitleDraft(updated.title);
-      setMetadataNotice('Auditoría reabierta para editar.');
+      setReopenError('');
       router.refresh();
     } catch (err: unknown) {
       setReopenError(err instanceof Error ? err.message : 'No se pudo reabrir la auditoría.');
@@ -323,7 +279,7 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold text-surface-100">Auditoría web</h2>
-              <p className="mt-1 text-xs text-surface-500">
+              <p className="mt-1 text-sm text-surface-300">
                 Exportá los datos completos para compartirlos o trabajarlos en otra herramienta.
               </p>
             </div>
@@ -352,7 +308,7 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
             </div>
           </div>
 
-          <details className="rounded-lg border border-gold-500/30 bg-gold-500/5 px-5 py-4 text-sm text-surface-300">
+          <details className="rounded-lg border border-gold-500/30 bg-gold-500/5 px-5 py-4 text-sm leading-relaxed text-surface-200">
             <summary className="cursor-pointer font-semibold text-gold-300">Guía de revisión pública</summary>
             <div className="mt-3 space-y-3 leading-relaxed">
               <p><strong className="text-surface-100">1. Limitá el alcance.</strong> Revisá solo páginas y datos comerciales públicos. Sin login, datos privados, scraping masivo, fuzzing, escaneo de puertos ni pruebas de seguridad.</p>
@@ -364,113 +320,105 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
             </div>
           </details>
 
-          <form onSubmit={saveMetadata} className="space-y-4 rounded-xl border border-surface-700 bg-surface-900/80 p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-semibold text-surface-100">Datos de auditoría</h2>
-                <p className="mt-1 text-xs text-surface-300">Editá título, empresa, proyecto y contexto de la revisión.</p>
-              </div>
-              {isDone && canReopen && <button type="button" onClick={() => void reopenAudit()} disabled={reopening} className="rounded-lg border border-amber-400/40 px-3 py-2 text-xs font-medium text-amber-100 hover:bg-amber-500/10 disabled:opacity-50">{reopening ? 'Reabriendo…' : 'Reabrir para editar secciones'}</button>}
-              {isDone && !canReopen && <span className="text-xs text-surface-300">Solo un administrador puede reabrir las secciones.</span>}
+          <form onSubmit={saveAuditPackage} className="space-y-4 rounded-xl border border-surface-700 bg-surface-900/80 p-5">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <label className="block flex-1 text-sm font-medium text-surface-200">
+                Tipo de auditoría
+                <select
+                  value={auditPackageId}
+                  disabled={isDone}
+                  onChange={(event) => {
+                    setAuditPackageId(event.target.value);
+                    setPackageError('');
+                    setPackageNotice('');
+                  }}
+                  className={`${INPUT} mt-1.5`}
+                >
+                  <option value="">Sin plan asignado</option>
+                  {AUDIT_PACKAGES.map((auditPackage) => <option key={auditPackage.id} value={auditPackage.id}>{auditPackage.label}</option>)}
+                </select>
+              </label>
+              {isDone && canReopen && <button type="button" onClick={() => void reopenAudit()} disabled={reopening} className="rounded-lg border border-amber-400/50 px-3 py-2 text-sm font-medium text-amber-100 hover:bg-amber-500/10 disabled:opacity-50">{reopening ? 'Reabriendo…' : 'Reabrir para editar secciones'}</button>}
+              {isDone && !canReopen && <span className="text-sm text-surface-200">Solo un administrador puede reabrir las secciones.</span>}
             </div>
-            {metadataError && <p role="alert" className="rounded-lg border border-red-400/40 bg-red-950/50 px-3 py-2 text-sm text-red-200">{metadataError}</p>}
+            {packageError && <p role="alert" className="rounded-lg border border-red-400/40 bg-red-950/50 px-3 py-2 text-sm text-red-200">{packageError}</p>}
             {reopenError && <p role="alert" className="rounded-lg border border-red-400/40 bg-red-950/50 px-3 py-2 text-sm text-red-200">{reopenError}</p>}
             {auditChecklistError && <p role="alert" className="rounded-lg border border-amber-400/40 bg-amber-950/50 px-3 py-2 text-sm text-amber-100">{auditChecklistError}</p>}
-            {metadataNotice && <p role="status" className="text-sm text-emerald-300">{metadataNotice}</p>}
-            <label className="block text-xs font-medium text-surface-300">Título<input required minLength={3} maxLength={200} value={titleDraft} onChange={(event) => setTitleDraft(event.target.value)} className={`${INPUT} mt-1.5`} /></label>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block text-xs font-medium text-surface-300">Cliente<select value={clientId} onChange={(event) => setClientId(event.target.value)} className={`${INPUT} mt-1.5`}><option value="">Sin cliente</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
-              <label className="block text-xs font-medium text-surface-300">Proyecto<select value={projectId} onChange={(event) => setProjectId(event.target.value)} className={`${INPUT} mt-1.5`}><option value="">Sin proyecto</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label>
-            </div>
-            <label className="block text-xs font-medium text-surface-300">
-              Tipo de auditoría
-              <select
-                value={generalInfoDraft.auditPackageId ?? ''}
-                onChange={(event) => setGeneralInfoDraft((current) => ({ ...current, auditPackageId: event.target.value }))}
-                className={`${INPUT} mt-1.5`}
-              >
-                <option value="">Sin plan asignado</option>
-                {AUDIT_PACKAGES.map((auditPackage) => <option key={auditPackage.id} value={auditPackage.id}>{auditPackage.label}</option>)}
-              </select>
-            </label>
+            {packageNotice && <p role="status" className="text-sm text-emerald-300">{packageNotice}</p>}
             {selectedAuditPackage && (
-              <div className="space-y-2 rounded-lg border border-surface-700 bg-surface-950/70 p-3">
-                <p className="text-xs leading-relaxed text-surface-300">{selectedAuditPackage.description}</p>
-                <p className="text-xs text-gold-200">Entrega: {selectedAuditPackage.deliverable}</p>
-                {selectedAuditPackage.authorizationRequired && (
-                  <p className="rounded-md border border-amber-400/40 bg-amber-500/10 p-3 text-xs text-amber-100">
-                    Requiere NDA y autorización escrita. No pegues credenciales ni ejecutes pruebas fuera del alcance acordado.
-                  </p>
-                )}
-                <details className="pt-1">
-                  <summary className="cursor-pointer text-xs font-medium text-surface-200">Herramientas y guía del plan</summary>
-                  <ul className="mt-2 space-y-2">
-                    {selectedAuditPackage.resources.map((resource) => (
-                      <li key={resource.url} className="text-xs">
-                        <p className="font-medium text-surface-100">{resource.label}</p>
-                        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-                          <a href={resource.url} target="_blank" rel="noopener noreferrer" className="text-sky-300 underline underline-offset-2 hover:text-sky-200">Abrir herramienta ↗</a>
-                          <a href={AUDIT_DETAILED_GUIDE_URL} target="_blank" rel="noopener noreferrer" className="text-surface-300 underline underline-offset-2 hover:text-surface-100">Ver guía completa →</a>
-                        </div>
-                        {resource.note && <p className="mt-0.5 text-surface-400">{resource.note}</p>}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              </div>
+              <>
+                <div className="space-y-2 rounded-lg border border-surface-700 bg-surface-950/70 p-4">
+                  <p className="text-sm leading-relaxed text-surface-200">{selectedAuditPackage.description}</p>
+                  <p className="text-sm text-gold-200">Entrega: {selectedAuditPackage.deliverable}</p>
+                  {selectedAuditPackage.authorizationRequired && (
+                    <p className="rounded-md border border-amber-400/50 bg-amber-500/10 p-3 text-sm text-amber-100">
+                      Requiere NDA y autorización escrita. No pegues credenciales ni ejecutes pruebas fuera del alcance acordado.
+                    </p>
+                  )}
+                  <details className="pt-1">
+                    <summary className="cursor-pointer text-sm font-medium text-surface-100">Herramientas y guía del plan</summary>
+                    <ul className="mt-3 space-y-3">
+                      {selectedAuditPackage.resources.map((resource) => (
+                        <li key={resource.url} className="text-sm">
+                          <p className="font-medium text-surface-100">{resource.label}</p>
+                          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                            <a href={resource.url} target="_blank" rel="noopener noreferrer" className="text-sky-300 underline underline-offset-2 hover:text-sky-200">Abrir herramienta ↗</a>
+                            <a href={AUDIT_DETAILED_GUIDE_URL} target="_blank" rel="noopener noreferrer" className="text-sky-300 underline underline-offset-2 hover:text-sky-200">Ver guía completa →</a>
+                          </div>
+                          {resource.note && <p className="mt-1 text-surface-300">{resource.note}</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                </div>
+                {additionalPackageFields.map((field) => (
+                  <label key={field.key} className="block text-sm font-medium text-surface-200">
+                    {field.kind === 'checkbox' ? (
+                      <span className="flex items-start gap-2">
+                        <input
+                          type="checkbox"
+                          checked={auditChecklistDraft[field.key] === 'true'}
+                          onChange={(event) => setAuditChecklistDraft((current) => ({
+                            ...current,
+                            [field.key]: event.target.checked ? 'true' : 'false',
+                          }))}
+                          required={field.required}
+                          className="mt-0.5 accent-amber-400"
+                        />
+                        <span>{field.label}</span>
+                      </span>
+                    ) : (
+                      <>
+                        {field.label}
+                        <textarea
+                          value={auditChecklistDraft[field.key] ?? ''}
+                          onChange={(event) => setAuditChecklistDraft((current) => ({
+                            ...current,
+                            [field.key]: event.target.value,
+                          }))}
+                          maxLength={20000}
+                          rows={field.key === 'authorizedScope' || field.key === 'competitorComparison' ? 4 : 3}
+                          placeholder={field.hint}
+                          className={`${INPUT} mt-1.5 resize-y`}
+                        />
+                      </>
+                    )}
+                    {field.kind === 'checkbox' && (
+                      <span className="mt-1 block pl-6 text-sm font-normal text-surface-300">{field.hint}</span>
+                    )}
+                  </label>
+                ))}
+              </>
             )}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block text-xs font-medium text-surface-300">Sitio web<input type="url" value={generalInfoDraft.websiteUrl} onChange={(event) => setGeneralInfoDraft((current) => ({ ...current, websiteUrl: event.target.value }))} className={`${INPUT} mt-1.5`} /></label>
-              <label className="block text-xs font-medium text-surface-300">Rubro<input value={generalInfoDraft.industry} onChange={(event) => setGeneralInfoDraft((current) => ({ ...current, industry: event.target.value }))} className={`${INPUT} mt-1.5`} /></label>
-            </div>
-            <label className="block text-xs font-medium text-surface-300">Objetivo<textarea rows={2} value={generalInfoDraft.objective} onChange={(event) => setGeneralInfoDraft((current) => ({ ...current, objective: event.target.value }))} className={`${INPUT} mt-1.5`} /></label>
-            <label className="block text-xs font-medium text-surface-300">Contexto<textarea rows={3} value={generalInfoDraft.context} onChange={(event) => setGeneralInfoDraft((current) => ({ ...current, context: event.target.value }))} className={`${INPUT} mt-1.5`} /></label>
-            {additionalPackageFields.map((field) => (
-              <label key={field.key} className="block text-xs font-medium text-surface-300">
-                {field.kind === 'checkbox' ? (
-                  <span className="flex items-start gap-2">
-                    <input
-                      type="checkbox"
-                      checked={auditChecklistDraft[field.key] === 'true'}
-                      onChange={(event) => setAuditChecklistDraft((current) => ({
-                        ...current,
-                        [field.key]: event.target.checked ? 'true' : 'false',
-                      }))}
-                      required={field.required}
-                      className="mt-0.5 accent-amber-400"
-                    />
-                    <span>{field.label}</span>
-                  </span>
-                ) : (
-                  <>
-                    {field.label}
-                    <textarea
-                      value={auditChecklistDraft[field.key] ?? ''}
-                      onChange={(event) => setAuditChecklistDraft((current) => ({
-                        ...current,
-                        [field.key]: event.target.value,
-                      }))}
-                      maxLength={20000}
-                      rows={field.key === 'authorizedScope' || field.key === 'competitorComparison' ? 4 : 3}
-                      placeholder={field.hint}
-                      className={`${INPUT} mt-1.5 resize-y`}
-                    />
-                  </>
-                )}
-                {field.kind === 'checkbox' && (
-                  <span className="mt-1 block pl-6 font-normal text-surface-400">{field.hint}</span>
-                )}
-              </label>
-            ))}
-            <p className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">{PUBLIC_AUDIT_DISCLAIMER}</p>
-            <button disabled={savingMetadata} className="rounded-lg bg-gold-500 px-4 py-2 text-sm font-semibold text-surface-950 hover:bg-gold-400 disabled:opacity-50">{savingMetadata ? 'Guardando…' : 'Guardar datos de auditoría'}</button>
+            <button disabled={savingPackage} className="rounded-lg bg-gold-500 px-4 py-2 text-sm font-semibold text-surface-950 hover:bg-gold-400 disabled:opacity-50">{savingPackage ? 'Guardando…' : isDone ? 'Guardar campos' : 'Guardar tipo y campos'}</button>
+            <p className="text-sm text-surface-200">{PUBLIC_AUDIT_DISCLAIMER}</p>
           </form>
 
           {/* Section editor */}
           <SectionEditor
             key={`${audit.id}-${audit.status}`}
             audit={audit}
-            auditPackageId={generalInfoDraft.auditPackageId}
+            auditPackageId={auditPackageId}
             onSave={(updated) => setAudit(updated)}
           />
 
@@ -478,7 +426,7 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
           {!isDone && (
             <div className="border-t border-surface-700 pt-4">
               {submitError && (
-                <p className="mb-3 rounded-md bg-red-950 px-3 py-2 text-sm text-red-400">
+                <p role="alert" className="mb-3 rounded-md border border-red-400/40 bg-red-950 px-3 py-2 text-sm text-red-200">
                   {submitError}
                 </p>
               )}
@@ -490,12 +438,12 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
                 {submitting ? 'Submitting…' : 'Submit audit'}
               </button>
               {audit.scoreResult.scoredSections === 0 && (
-                <p className="mt-2 text-xs text-surface-500">
+                <p className="mt-2 text-sm text-surface-300">
                   Score at least one section before submitting.
                 </p>
               )}
               {audit.scoreResult.scoredSections > 0 && !audit.scoreResult.isComplete && (
-                <p className="mt-2 text-xs text-surface-500">
+                <p className="mt-2 text-sm text-surface-300">
                   {audit.scoreResult.totalSections - audit.scoreResult.scoredSections} section(s) not yet scored.
                   You can submit with partial scores.
                 </p>
@@ -507,7 +455,7 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
 
       {/* Right sidebar — live score */}
       <aside className="w-52 flex-shrink-0 border-l border-surface-700 bg-surface-950 p-5">
-        <h2 className="mb-4 text-xs font-medium uppercase tracking-wider text-surface-500">
+        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-surface-300">
           Score
         </h2>
         <ScoreDisplay result={audit.scoreResult} size="lg" />
@@ -515,14 +463,14 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
         {/* Section breakdown */}
         {audit.sections.length > 0 && (
           <div className="mt-6 space-y-2">
-            <p className="text-xs font-medium uppercase tracking-wider text-surface-500">
+            <p className="text-sm font-semibold uppercase tracking-wider text-surface-300">
               Breakdown
             </p>
             {audit.sections
               .filter((section) => section.enabled !== false)
               .map((s) => (
               <div key={s.key} className="flex items-center justify-between">
-                <span className="text-xs text-surface-400 truncate max-w-[100px]" title={s.label}>
+                <span className="text-sm text-surface-200 truncate max-w-[100px]" title={s.label}>
                   {s.label}
                 </span>
                 {s.score !== null ? (
@@ -530,7 +478,7 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
                     {s.score}/10
                   </span>
                 ) : (
-                  <span className="text-xs text-surface-600">—</span>
+                  <span className="text-xs text-surface-400">—</span>
                 )}
               </div>
             ))}
@@ -539,11 +487,11 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
 
         {/* Template info */}
         {audit.template && (
-          <p className="mt-6 text-xs text-surface-600">
+          <p className="mt-6 text-xs text-surface-300">
             Template: {audit.template.name}
           </p>
         )}
-        <p className="mt-1 text-xs text-surface-600">
+        <p className="mt-1 text-xs text-surface-300">
           v{audit.version}
         </p>
       </aside>

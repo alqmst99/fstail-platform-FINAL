@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { StatusBadge } from '../../../../../components/ui/status-badge';
 import { OsintReportButton } from '../../../../../components/crm/osint-report-button';
+import { calculateOsintScore } from '../../../../../lib/osint-research';
 import type { Metadata } from 'next';
 import { serverApiFetch } from '../../../../../lib/server-api';
 
@@ -39,10 +40,10 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
         <div className="flex flex-wrap items-center gap-2">
           <OsintReportButton clientId={client.id} />
           <Link
-            href={`/crm/clients/${client.id}/edit#osint`}
+            href={`/crm/clients/${client.id}/osint`}
             className="rounded-md border border-gold-500/50 px-3 py-1.5 text-sm font-medium text-gold-200 hover:bg-gold-500/10 transition"
           >
-            Completar ficha OSINT
+            Abrir investigación OSINT
           </Link>
           <Link
             href={`/crm/clients/${client.id}/edit`}
@@ -170,6 +171,12 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
                 { label: 'Dominio', value: client.metadata?.domain },
                 { label: 'Fuente primaria', value: client.metadata?.sourceName },
                 { label: 'Fecha de captura', value: client.metadata?.sourceDate },
+                {
+                  label: 'Puntaje de cobertura OSINT',
+                  value: calculateOsintScore(client.metadata?.osintResearch) === null
+                    ? 'Sin iniciar'
+                    : `${calculateOsintScore(client.metadata?.osintResearch)}/100`,
+                },
                 { label: 'Retención hasta', value: client.metadata?.retentionUntil },
                 { label: 'Confianza', value: client.metadata?.confidenceScore == null ? null : `${client.metadata.confidenceScore}/100` },
                 { label: 'Email negocio verificado', value: client.metadata?.businessEmailVerified ? 'Sí' : 'No verificado' },

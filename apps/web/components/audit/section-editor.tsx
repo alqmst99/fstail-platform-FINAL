@@ -258,26 +258,26 @@ export function SectionEditor({ audit, auditPackageId, onSave }: SectionEditorPr
             style={{ width: `${progressPct}%` }}
           />
         </div>
-        <span className="text-xs text-surface-400 tabular-nums">
+        <span className="text-sm text-surface-200 tabular-nums">
           {completedCount}/{activeSections.length} herramientas completadas · {activeProgress} puntuadas
         </span>
-        {saving && <span className="text-xs text-surface-500">Saving…</span>}
+        {saving && <span className="text-sm text-surface-300">Guardando…</span>}
         {lastSaved && !saving && (
-          <span className="text-xs text-surface-600">
-            Saved {lastSaved.toLocaleTimeString()}
+          <span className="text-sm text-surface-300">
+            Guardado {lastSaved.toLocaleTimeString()}
           </span>
         )}
       </div>
 
       {error && (
-        <div className="rounded-md bg-red-950 px-4 py-3 text-sm text-red-400">
+        <div role="alert" className="rounded-md border border-red-400/40 bg-red-950 px-4 py-3 text-sm text-red-200">
           {error}
         </div>
       )}
 
       <div className="border-b border-surface-700 pb-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-surface-300">Checklist de herramientas web</h2>
-        <p className="mt-1 text-xs text-surface-500">Seguí la guía de cada herramienta, pegá resultados extensos, adjuntá evidencia y marcá la revisión como completada.</p>
+        <h2 className="text-base font-semibold uppercase tracking-wider text-surface-50">Checklist de herramientas web</h2>
+        <p className="mt-1 text-sm leading-relaxed text-surface-300">Seguí la guía de cada herramienta, pegá resultados extensos, adjuntá evidencia y marcá la revisión como completada.</p>
       </div>
 
       {/* Sections */}
@@ -297,7 +297,7 @@ export function SectionEditor({ audit, auditPackageId, onSave }: SectionEditorPr
         <button
           type="button"
           onClick={addCustomSection}
-          className="w-full rounded-md border border-dashed border-surface-600 px-4 py-3 text-sm text-surface-400 hover:border-gold-500 hover:text-gold-400 transition"
+          className="w-full rounded-md border border-dashed border-surface-600 px-4 py-3 text-sm text-surface-200 hover:border-gold-500 hover:text-gold-300 transition"
         >
           + Agregar otra sección
         </button>
@@ -313,7 +313,7 @@ export function SectionEditor({ audit, auditPackageId, onSave }: SectionEditorPr
           >
             {saving ? 'Guardando…' : 'Guardar progreso'}
           </button>
-          <span className="text-xs text-surface-500">
+          <span className="text-sm text-surface-300">
             También se guarda automáticamente al salir de cada campo.
           </span>
         </div>
@@ -363,12 +363,12 @@ function SectionCard({ section, guidance, disabled, onChange, onChangeAndSave, o
             <h3 className="text-sm font-semibold text-surface-100">{section.label}</h3>
           )}
           {section.weight > 0 && (
-            <span className="rounded bg-surface-700 px-1.5 py-0.5 text-xs text-surface-400">
+            <span className="rounded bg-surface-700 px-1.5 py-0.5 text-xs text-surface-200">
               {section.weight}%
             </span>
           )}
         </div>
-        <label className="flex items-center gap-2 text-xs text-surface-400">
+        <label className="flex items-center gap-2 text-sm text-surface-200">
           <span>{enabled ? 'Tiene esta sección' : 'No tiene esta sección'}</span>
           <input
             type="checkbox"
@@ -388,7 +388,7 @@ function SectionCard({ section, guidance, disabled, onChange, onChangeAndSave, o
       </div>
 
       {guidance && (
-        <details className="mb-3 rounded-md border border-surface-700 bg-surface-900/70 px-3 py-2 text-xs text-surface-400">
+        <details className="mb-3 rounded-md border border-surface-700 bg-surface-900/70 px-3 py-2 text-sm text-surface-200">
           <summary className="cursor-pointer font-medium text-gold-400">Guía de revisión</summary>
           <p className="mt-2 leading-relaxed">{guidance.purpose}</p>
           <ol className="mt-2 list-inside list-decimal space-y-1">
@@ -407,7 +407,7 @@ function SectionCard({ section, guidance, disabled, onChange, onChangeAndSave, o
                       Ver guía completa →
                     </a>
                   </div>
-                  {resource.note && <p className="mt-1 text-surface-300">{resource.note}</p>}
+                  {resource.note && <p className="mt-1 text-surface-200">{resource.note}</p>}
                 </li>
               ))}
             </ul>
@@ -415,7 +415,7 @@ function SectionCard({ section, guidance, disabled, onChange, onChangeAndSave, o
         </details>
       )}
 
-      <label className="mb-3 flex items-center gap-2 text-xs text-surface-300">
+      <label className="mb-3 flex items-center gap-2 text-sm text-surface-200">
         <input
           type="checkbox"
           checked={section.completed === true}
@@ -431,7 +431,7 @@ function SectionCard({ section, guidance, disabled, onChange, onChangeAndSave, o
       {/* Score slider */}
       <div className="mb-3">
         <div className="flex items-center gap-3">
-          <span className="w-4 text-xs text-surface-500 text-right">0</span>
+          <span className="w-4 text-sm text-surface-300 text-right">0</span>
           <input
             type="range"
             min={0}
@@ -444,14 +444,14 @@ function SectionCard({ section, guidance, disabled, onChange, onChangeAndSave, o
             onTouchEnd={onBlur}
             className="flex-1 accent-gold-500 disabled:opacity-40"
           />
-          <span className="w-4 text-xs text-surface-500">10</span>
+          <span className="w-4 text-sm text-surface-300">10</span>
           <button
             type="button"
             disabled={disabled || !enabled}
             onClick={() => {
               onChangeAndSave('score', section.score === null ? 5 : null);
             }}
-            className="ml-1 text-xs text-surface-500 hover:text-surface-300 disabled:opacity-40"
+            className="ml-1 text-sm text-surface-300 hover:text-surface-100 disabled:opacity-40"
             title={scored ? 'Clear score' : 'Set score'}
           >
             {scored ? '✕' : 'Score'}
@@ -460,7 +460,7 @@ function SectionCard({ section, guidance, disabled, onChange, onChangeAndSave, o
         {/* Tick marks */}
         <div className="mt-1 flex justify-between px-6">
           {[0,1,2,3,4,5,6,7,8,9,10].map((n) => (
-            <span key={n} className="text-[9px] text-surface-600">{n}</span>
+            <span key={n} className="text-[11px] text-surface-300">{n}</span>
           ))}
         </div>
       </div>
@@ -474,7 +474,7 @@ function SectionCard({ section, guidance, disabled, onChange, onChangeAndSave, o
         disabled={disabled || !enabled}
         onChange={(e) => onChange('observations', e.target.value)}
         onBlur={onBlur}
-        className="w-full resize-y rounded-md border border-surface-700 bg-surface-900 px-3 py-2 text-sm text-surface-200 placeholder-surface-600 outline-none transition focus:border-gold-500 focus:ring-1 focus:ring-gold-500 disabled:opacity-50"
+        className="w-full resize-y rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder-surface-400 outline-none transition focus:border-gold-500 focus:ring-1 focus:ring-gold-500 disabled:opacity-50"
       />
 
       {/* Evidence is stored as portable URLs so screenshots remain available after export. */}
@@ -493,9 +493,9 @@ function SectionCard({ section, guidance, disabled, onChange, onChangeAndSave, o
           )
         }
         onBlur={onBlur}
-        className="mt-2 w-full rounded-md border border-surface-700 bg-surface-900 px-3 py-2 text-xs text-surface-300 placeholder-surface-600 outline-none transition focus:border-gold-500 disabled:opacity-50 resize-none"
+        className="mt-2 w-full resize-y rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder-surface-400 outline-none transition focus:border-gold-500 disabled:opacity-50"
       />
-      <p className="mt-1 text-[11px] leading-relaxed text-surface-600">
+      <p className="mt-1 text-xs leading-relaxed text-surface-300">
         Captura el hallazgo, súbelo a la carpeta del cliente en Drive/Cloudinary, habilita acceso de lectura y pega aquí el enlace compartible. Una URL por línea.
       </p>
     </div>

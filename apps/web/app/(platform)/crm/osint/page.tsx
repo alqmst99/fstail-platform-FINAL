@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { request } from '../../../../lib/api';
 import { useAuth } from '../../../../lib/use-auth';
+import { OSINT_REFERENCE_SOURCES } from '../../../../lib/osint-research';
 
 type ReviewFlag = 'MANUAL_REVIEW' | 'REVIEWED_PUBLIC' | 'RESTRICTED';
 interface Source {
@@ -131,6 +132,24 @@ export default function OsintSourcesPage() {
         <div className="mb-5 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4 text-sm leading-relaxed text-amber-100">
           Este registro no constituye aprobación legal. No recolectar datos privados, credenciales, información detrás de login o datos de filtraciones. No realizar scraping masivo, escaneo intrusivo ni automatización sin una revisión documentada.
         </div>
+        <section aria-labelledby="osint-reference-heading" className="mb-6">
+          <div className="mb-3">
+            <h2 id="osint-reference-heading" className="text-lg font-semibold text-surface-50">Fuentes recomendadas</h2>
+            <p className="mt-1 text-sm text-surface-300">
+              Accesos directos para consultas manuales. Confirmá los datos en su fuente original y revisá términos, límites y jurisdicción.
+            </p>
+          </div>
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {OSINT_REFERENCE_SOURCES.map((source) => (
+              <li key={source.url} className="rounded-xl border border-surface-700 bg-surface-900/80 p-4">
+                <a href={source.url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-sky-300 underline underline-offset-2 hover:text-sky-200">
+                  {source.name} ↗
+                </a>
+                <p className="mt-2 text-sm leading-relaxed text-surface-300">{source.note}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
         {notice && <p role="status" className="mb-4 text-sm text-emerald-300">{notice}</p>}
         {error && <p role="alert" className="mb-4 rounded-lg border border-red-400/40 bg-red-950/50 px-4 py-3 text-sm text-red-200">{error}</p>}
 

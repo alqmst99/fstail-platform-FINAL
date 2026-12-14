@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { clientsApi } from '../../lib/crm-api';
 import { reportsApi, type ReportBlock } from '../../lib/reports-api';
+import { calculateOsintScore, OSINT_SECTIONS, parseOsintResearch, parsePublicSourceUrls } from '../../lib/osint-research';
 
 interface ProfileField {
   label: string;
@@ -26,6 +27,8 @@ export function OsintReportButton({ clientId }: { clientId: string }) {
     try {
       const client = await clientsApi.get(clientId);
       const metadata = client.metadata ?? {};
+      const research = parseOsintResearch(metadata.osintResearch);
+      const osintScore = calculateOsintScore(research);
       const fields: ProfileField[] = [
         { label: 'Empresa', value: client.name },
         { label: 'Razón social', value: metadata.legalName ?? '' },
@@ -86,13 +89,52 @@ export function OsintReportButton({ clientId }: { clientId: string }) {
           type: 'company_profile',
           data: {
             fields,
-            citations: parseCitations(metadata.fieldCitations ?? ''),
+            citations: [
+              ...parseCitations(String(metadata.fieldCitations ?? '')),
+              ...OSINT_SECTIONS.flatMap((section) =>
+                parsePublicSourceUrls(research.sections[section.id].sourceUrls)
+                  .map((url, index) => ({ label: `${section.title} · fuente ${index + 1}`, url })),
+              ),
+            ],
             sourceName: metadata.sourceName ?? '',
             sourceDate: metadata.sourceDate ?? '',
             confidenceScore: metadata.confidenceScore ?? null,
             disclaimer: 'Revisión de información pública, no es auditoría de seguridad.',
           },
         },
+        {
+          id: crypto.randomUUID(),
+          type: 'heading',
+          data: { text: 'Metodología y cobertura OSINT', level: 2 },
+        },
+        {
+          id: crypto.randomUUID(),
+          type: 'text',
+          data: {
+            text: [
+              `Objetivo: ${research.objective.trim() || 'No especificado.'}`,
+              `Puntaje de cobertura documentada: ${osintScore === null ? 'Sin iniciar' : `${osintScore}/100`}.`,
+              'El puntaje refleja hallazgos, URLs públicas citadas y nivel de confianza por bloque; no califica a la empresa.',
+              'La investigación se limita a fuentes comerciales públicas y consultas manuales.',
+            ].join('\n'),
+          },
+        },
+        ...OSINT_SECTIONS.map((section) => {
+          const entry = research.sections[section.id];
+          const urls = parsePublicSourceUrls(entry.sourceUrls);
+          return {
+            id: crypto.randomUUID(),
+            type: 'text',
+            data: {
+              text: [
+                section.title,
+                `Confianza: ${entry.confidence || 'Sin evaluar'}`,
+                entry.findings.trim() || 'Sin hallazgos documentados.',
+                urls.length ? `Fuentes:\n${urls.join('\n')}` : 'Fuentes: ninguna URL registrada.',
+              ].join('\n'),
+            },
+          };
+        }),
       ];
 
       const report = await reportsApi.create({

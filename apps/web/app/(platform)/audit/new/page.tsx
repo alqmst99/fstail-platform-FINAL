@@ -8,16 +8,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { clientsApi, projectsApi, type Client, type Project } from '../../../../lib/crm-api';
 import { auditApi } from '../../../../lib/audit-api';
 import { parseAuditImport, type AuditImportDraft } from '../../../../lib/audit-import';
-import {
-  AUDIT_DETAILED_GUIDE_URL,
-  AUDIT_PACKAGES,
-  auditSectionsNeedPackageConfig,
-  configureAuditSections,
-  getAuditPackageAdditionalFields,
-  getAuditPackage,
-  selectAuditChecklistFields,
-  type AuditPackageId,
-} from '../../../../lib/audit-packages';
 
 const AUDIT_IMPORT_EXAMPLE = {
   title: 'Revisión pública de presencia web',
@@ -74,8 +64,6 @@ export default function NewAuditPage() {
   const [industry, setIndustry] = useState('');
   const [objective, setObjective] = useState('');
   const [context, setContext] = useState('');
-  const [auditPackageId, setAuditPackageId] = useState<AuditPackageId>('free');
-  const [auditChecklist, setAuditChecklist] = useState<Record<string, string>>({});
   const [clients, setClients] = useState<Client[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [loadingOptions, setLoadingOptions] = useState(true);
@@ -149,19 +137,6 @@ export default function NewAuditPage() {
   async function createAudit(e: React.FormEvent) {
     e.preventDefault();
 
-    const auditPackage = getAuditPackage(auditPackageId);
-    if (!auditPackage) {
-      setError('Seleccioná un tipo de auditoría válido.');
-      return;
-    }
-    if (
-      auditPackage.authorizationRequired &&
-      (auditChecklist.authorizationConfirmed !== 'true' || !auditChecklist.authorizedScope?.trim())
-    ) {
-      setError('La auditoría técnica requiere confirmar el NDA y completar el alcance autorizado.');
-      return;
-    }
-
     setLoading(true);
     setError('');
     setCreatedAuditId('');
@@ -174,8 +149,6 @@ export default function NewAuditPage() {
           industry,
           objective,
           context,
-          auditPackageId: auditPackage.id,
-          auditChecklistJson: JSON.stringify(selectAuditChecklistFields(auditPackage, auditChecklist)),
         })
           .filter(([, value]) => value.trim()),
       );
@@ -191,11 +164,6 @@ export default function NewAuditPage() {
       if (importedAudit?.sections.length) {
         await auditApi.updateSections(audit.id, importedAudit.sections, audit.version);
       }
-      const createdAudit = await auditApi.get(audit.id);
-      const configuredSections = configureAuditSections(createdAudit.sections, auditPackage.id);
-      if (auditSectionsNeedPackageConfig(createdAudit.sections, configuredSections)) {
-        await auditApi.updateSections(audit.id, configuredSections, createdAudit.version);
-      }
       router.push(`/audit/${audit.id}`);
     } catch (err: unknown) {
       if (newAuditId) setCreatedAuditId(newAuditId);
@@ -205,14 +173,11 @@ export default function NewAuditPage() {
     }
   }
 
-  const selectedAuditPackage = getAuditPackage(auditPackageId);
-  const additionalFields = getAuditPackageAdditionalFields(auditPackageId);
-
   return (
     <div className="mx-auto max-w-2xl p-8">
 
       <h1 className="mb-2 text-2xl font-bold text-surface-50">Nueva auditoría web</h1>
-      <p className="mb-6 text-sm text-surface-400">
+      <p className="mb-6 text-sm text-surface-300">
         Completá los datos y luego seguí el checklist de revisión pública manual.
       </p>
 
@@ -222,7 +187,7 @@ export default function NewAuditPage() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold text-surface-100">Importar informe de auditoría</h2>
-              <p className="mt-1 max-w-2xl text-xs leading-relaxed text-surface-400">
+              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-surface-300">
                 Acepta JSON de auditoría o un informe .txt. Importá únicamente evidencias de páginas públicas permitidas.
                 Los resultados se vinculan al cliente seleccionado; las auditorías importadas conservan sus secciones.
               </p>
@@ -246,13 +211,13 @@ export default function NewAuditPage() {
             />
           </label>
           {importedAudit && (
-            <div className="mt-3 border-l-2 border-emerald-500 pl-3 text-xs text-surface-300">
+            <div className="mt-3 border-l-2 border-emerald-500 pl-3 text-sm text-surface-200">
               <p>
                 {importedAudit.sections.length} herramientas leídas
                 {importedAudit.clientName ? ` · Cliente: ${importedAudit.clientName}` : ''}
                 {importedAudit.date ? ` · Fecha: ${importedAudit.date}` : ''}
               </p>
-              <p className="mt-1 text-surface-400">
+              <p className="mt-1 text-surface-300">
                 {clientId
                   ? 'Cliente vinculado desde el CRM.'
                   : 'Seleccioná el cliente abajo para vincular esta auditoría; si no, se creará sin cliente.'}
@@ -273,90 +238,13 @@ export default function NewAuditPage() {
             minLength={3}
             maxLength={200}
             placeholder="Auditoría web — Nombre del cliente"
-            className="w-full rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder:text-surface-500 outline-none focus:border-gold-500"
+            className="w-full rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder:text-surface-400 outline-none focus:border-gold-500"
           />
         </div>
 
         <div>
-          <div>
-            <label htmlFor="audit-package" className="mb-1.5 block text-sm font-medium text-surface-300">
-              Tipo de auditoría
-            </label>
-            <select
-              id="audit-package"
-              value={auditPackageId}
-              onChange={(event) => {
-                setAuditPackageId(event.target.value as AuditPackageId);
-                setError('');
-              }}
-              className="w-full rounded-md border border-surface-600 bg-surface-950 px-3 py-2 text-sm text-surface-50 outline-none focus:border-gold-500"
-            >
-              {AUDIT_PACKAGES.map((auditPackage) => (
-                <option key={auditPackage.id} value={auditPackage.id}>
-                  {auditPackage.label}
-                </option>
-              ))}
-            </select>
-            {selectedAuditPackage && (
-              <>
-                <p className="mt-2 text-xs leading-relaxed text-surface-300">
-                  {selectedAuditPackage.description}
-                </p>
-                <p className="mt-1 text-xs text-gold-200">
-                  Entrega: {selectedAuditPackage.deliverable}
-                </p>
-              </>
-            )}
-          </div>
-
-          {selectedAuditPackage?.authorizationRequired && (
-            <p className="mt-3 rounded-md border border-amber-400/40 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-100">
-              Solo con NDA y autorización escrita del titular, con alcance delimitado. Este formulario no ejecuta escaneos.
-              No incluyas contraseñas, tokens ni datos personales en los campos o el PDF.
-            </p>
-          )}
-
-          {selectedAuditPackage && (
-            <details className="mt-3 rounded-lg border border-surface-700 bg-surface-900 px-4 py-3">
-              <summary className="cursor-pointer text-sm font-medium text-surface-200">
-                Herramientas y guía del plan
-              </summary>
-              <ul className="mt-3 space-y-3">
-                {selectedAuditPackage.resources.map((resource) => (
-                <li key={resource.url} className="text-sm">
-                  <p className="font-medium text-surface-100">{resource.label}</p>
-                  <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-                    <a
-                      href={resource.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sky-300 underline underline-offset-2 hover:text-sky-200"
-                    >
-                      Abrir herramienta ↗
-                    </a>
-                    <a
-                      href={AUDIT_DETAILED_GUIDE_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-surface-300 underline underline-offset-2 hover:text-surface-100"
-                    >
-                      Ver guía completa →
-                    </a>
-                  </div>
-                  {resource.note && <p className="mt-0.5 text-xs text-surface-400">{resource.note}</p>}
-                </li>
-                ))}
-              </ul>
-              <a href={AUDIT_DETAILED_GUIDE_URL} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm text-sky-300 underline underline-offset-2 hover:text-sky-200">
-                Ver guía completa →
-              </a>
-            </details>
-          )}
-        </div>
-
-        <div>
           <label className="mb-1.5 block text-sm font-medium text-surface-300">Cliente (opcional)</label>
-          <select value={clientId} onChange={(e) => setClientId(e.target.value)} disabled={loadingOptions} className="w-full rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder:text-surface-500 outline-none focus:border-gold-500">
+          <select value={clientId} onChange={(e) => setClientId(e.target.value)} disabled={loadingOptions} className="w-full rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder:text-surface-400 outline-none focus:border-gold-500">
             <option value="">Sin cliente</option>
             {clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
           </select>
@@ -364,7 +252,7 @@ export default function NewAuditPage() {
 
         <div>
           <label className="mb-1.5 block text-sm font-medium text-surface-300">Proyecto (opcional)</label>
-          <select value={projectId} onChange={(e) => setProjectId(e.target.value)} disabled={loadingOptions} className="w-full rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder:text-surface-500 outline-none focus:border-gold-500">
+          <select value={projectId} onChange={(e) => setProjectId(e.target.value)} disabled={loadingOptions} className="w-full rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder:text-surface-400 outline-none focus:border-gold-500">
             <option value="">Sin proyecto</option>
             {projects.filter((project) => !clientId || project.client?.id === clientId).map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
           </select>
@@ -378,7 +266,7 @@ export default function NewAuditPage() {
             onChange={(e) => setWebsiteUrl(e.target.value)}
             maxLength={2048}
             placeholder="https://ejemplo.com"
-            className="w-full rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder:text-surface-500 outline-none focus:border-gold-500"
+            className="w-full rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder:text-surface-400 outline-none focus:border-gold-500"
           />
         </div>
 
@@ -389,7 +277,7 @@ export default function NewAuditPage() {
             onChange={(e) => setIndustry(e.target.value)}
             maxLength={200}
             placeholder="E-commerce, servicios profesionales, salud…"
-            className="w-full rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder:text-surface-500 outline-none focus:border-gold-500"
+            className="w-full rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder:text-surface-400 outline-none focus:border-gold-500"
           />
         </div>
 
@@ -401,7 +289,7 @@ export default function NewAuditPage() {
             maxLength={50000}
             rows={5}
             placeholder="Pegá objetivos, métricas de negocio, público y criterios de éxito."
-            className="w-full resize-y rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder:text-surface-500 outline-none focus:border-gold-500"
+            className="w-full resize-y rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder:text-surface-400 outline-none focus:border-gold-500"
           />
         </div>
 
@@ -413,51 +301,12 @@ export default function NewAuditPage() {
             maxLength={50000}
             rows={8}
             placeholder="Pegá antecedentes, requisitos, restricciones, conversaciones y demás información extensa."
-            className="w-full resize-y rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder:text-surface-500 outline-none focus:border-gold-500"
+            className="w-full resize-y rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder:text-surface-400 outline-none focus:border-gold-500"
           />
         </div>
 
-        {additionalFields.map((field) => (
-          <label key={field.key} className="block text-sm font-medium text-surface-300">
-            {field.kind === 'checkbox' ? (
-              <span className="flex items-start gap-2">
-                <input
-                  type="checkbox"
-                  checked={auditChecklist[field.key] === 'true'}
-                  onChange={(event) => setAuditChecklist((current) => ({
-                    ...current,
-                    [field.key]: event.target.checked ? 'true' : 'false',
-                  }))}
-                  required={field.required}
-                  className="mt-0.5 accent-amber-400"
-                />
-                <span>{field.label}</span>
-              </span>
-            ) : (
-              <>
-                {field.label}
-                <textarea
-                  value={auditChecklist[field.key] ?? ''}
-                  onChange={(event) => setAuditChecklist((current) => ({
-                    ...current,
-                    [field.key]: event.target.value,
-                  }))}
-                  required={field.required}
-                  maxLength={20000}
-                  rows={field.key === 'authorizedScope' || field.key === 'competitorComparison' ? 4 : 3}
-                  placeholder={field.hint}
-                  className="mt-1.5 w-full resize-y rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm font-normal text-surface-50 placeholder:text-surface-500 outline-none focus:border-gold-500"
-                />
-              </>
-            )}
-            {field.kind === 'checkbox' && (
-              <span className="mt-1 block pl-6 text-xs font-normal text-surface-400">{field.hint}</span>
-            )}
-          </label>
-        ))}
-
         {error && (
-          <div className="rounded bg-red-950 p-3 text-red-300">
+          <div role="alert" className="rounded border border-red-400/40 bg-red-950 p-3 text-sm text-red-200">
             {error}
             {createdAuditId && (
               <Link href={`/audit/${createdAuditId}`} className="ml-2 underline">

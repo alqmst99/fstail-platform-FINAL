@@ -56,11 +56,11 @@ export function ScoreDisplay({ result, size = 'lg' }: ScoreDisplayProps) {
                 {publicScore}
               </span>
               {size === 'lg' && (
-                <span className="text-xs text-surface-300">/ 100</span>
+                <span className="text-sm text-surface-200">/ 100</span>
               )}
             </>
           ) : (
-            <span className="text-xs text-surface-600">N/A</span>
+            <span className="text-sm text-surface-300">N/A</span>
           )}
         </div>
       </div>
@@ -75,13 +75,13 @@ export function ScoreDisplay({ result, size = 'lg' }: ScoreDisplayProps) {
             {grade}
           </span>
           {size === 'lg' && (
-            <span className="text-xs text-surface-400">{GRADE_LABELS[grade]}</span>
+            <span className="text-sm text-surface-300">{GRADE_LABELS[grade]}</span>
           )}
         </div>
       )}
 
       {/* Progress text */}
-      <span className="text-xs text-surface-500">
+      <span className="text-sm text-surface-300">
         {scoredSections}/{totalSections} sections
         {isComplete && ' ✓'}
       </span>

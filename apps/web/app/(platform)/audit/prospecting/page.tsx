@@ -18,6 +18,7 @@ import {
   type ImportedProspect,
   type ProspectWorkbookImport,
 } from '../../../../lib/prospecting-import';
+import { calculateOsintScore, hasOsintEvidence } from '../../../../lib/osint-research';
 
 type AuditFilter = 'ALL' | 'AUDITED' | 'NOT_AUDITED';
 type ClientUpdate = Parameters<typeof clientsApi.update>[1];
@@ -31,6 +32,7 @@ type ProspectColumnId =
   | 'industry'
   | 'website'
   | 'audited'
+  | 'osintScore'
   | 'contact'
   | 'problem'
   | 'service'
@@ -75,6 +77,7 @@ const COLUMN_GROUPS: {
   {
     label: 'Evidencia OSINT',
     columns: [
+      { id: 'osintScore', label: 'OSINT /100', width: 140 },
       { id: 'sourceName', label: 'Fuente primaria', width: 180 },
       { id: 'sourceDate', label: 'Fecha fuente', width: 115 },
       { id: 'confidenceScore', label: 'Confianza / 100', width: 110 },
@@ -97,6 +100,7 @@ const DEFAULT_COLUMNS: ProspectColumnId[] = [
   'locationState',
   'industry',
   'website',
+  'osintScore',
   'state',
   'nextAction',
 ];
@@ -195,7 +199,7 @@ function InlineTextCell({
   const commit = () => {
     if (draft !== value) onSave(draft);
   };
-  const className = 'w-full min-w-0 truncate border border-transparent bg-transparent px-1.5 py-1 text-[11px] leading-4 text-surface-100 placeholder:text-surface-400 hover:border-surface-500 focus:border-gold-500 focus:bg-surface-800 focus:outline-none disabled:opacity-60';
+  const className = 'w-full min-w-0 truncate border border-transparent bg-transparent px-1.5 py-1 text-[11px] leading-4 text-slate-900 placeholder:text-slate-500 hover:border-slate-400 focus:border-gold-500 focus:bg-white focus:outline-none disabled:opacity-60';
 
   if (multiline) {
     return (
@@ -234,12 +238,14 @@ function InlineSelectCell({
   onSave,
   ariaLabel,
   disabled = false,
+  dark = false,
 }: {
   value: string;
   options: SelectOption[];
   onSave: (value: string) => void;
   ariaLabel: string;
   disabled?: boolean;
+  dark?: boolean;
 }) {
   const selectOptions = value && !options.some((option) => option.value === value)
     ? [{ value, label: value }, ...options]
@@ -252,10 +258,10 @@ function InlineSelectCell({
       onChange={(event) => onSave(event.target.value)}
       disabled={disabled}
       title={selectOptions.find((option) => option.value === value)?.label}
-      className="w-full min-w-0 cursor-pointer truncate border border-transparent bg-transparent px-1.5 py-1 text-[11px] leading-4 text-surface-100 hover:border-surface-500 focus:border-gold-500 focus:bg-surface-800 focus:outline-none disabled:opacity-60"
+      className={`w-full min-w-0 cursor-pointer truncate border border-transparent bg-transparent px-1.5 py-1 text-[11px] leading-4 hover:border-slate-400 focus:border-gold-500 focus:outline-none disabled:opacity-60 ${dark ? 'text-white focus:bg-slate-800' : 'text-slate-900 focus:bg-white'}`}
     >
       {selectOptions.map((option) => (
-        <option key={`${option.value}-${option.label}`} value={option.value}>{option.label}</option>
+        <option key={`${option.value}-${option.label}`} value={option.value} className="bg-white text-slate-900">{option.label}</option>
       ))}
     </select>
   );
@@ -371,6 +377,7 @@ function exportProspectsCsv(clients: Client[]) {
     'Rubro',
     'Auditado',
     'Web',
+    'Cobertura OSINT /100',
     'Contacto',
     'Problema detectado',
     'Servicio posible',
@@ -390,6 +397,7 @@ function exportProspectsCsv(clients: Client[]) {
       getIndustry(client),
       auditStatus ? (auditStatus === 'AUDITED' ? 'Auditado' : 'No Auditado') : '',
       client.website ?? '',
+      String(calculateOsintScore(client.metadata?.osintResearch) ?? ''),
       getContact(client),
       getProblem(client),
       getPossibleService(client),
@@ -716,7 +724,7 @@ export default function AuditProspectingPage() {
             />
             <Link
               href={`/crm/clients/${client.id}`}
-              className="shrink-0 px-1 text-[10px] text-sky-300 underline underline-offset-2 hover:text-sky-200"
+              className="shrink-0 px-1 text-[10px] text-sky-800 underline underline-offset-2 hover:text-sky-600"
             >
               ficha
             </Link>
@@ -767,7 +775,7 @@ export default function AuditProspectingPage() {
                 rel="noopener noreferrer"
                 aria-label={`Abrir web de ${client.name}`}
                 title={client.website}
-                className="shrink-0 px-1 text-sky-300 underline underline-offset-2 hover:text-sky-200"
+                className="shrink-0 px-1 text-sky-800 underline underline-offset-2 hover:text-sky-600"
               >
                 ↗
               </a>
@@ -787,13 +795,26 @@ export default function AuditProspectingPage() {
             {client._count.audits > 0 && (
               <Link
                 href={`/audit/new?clientId=${client.id}`}
-                className="block truncate px-2 pb-1 text-[10px] text-sky-300 underline underline-offset-2 hover:text-sky-200"
+                className="block truncate px-2 pb-1 text-[10px] text-sky-800 underline underline-offset-2 hover:text-sky-600"
               >
                 + auditoría ({client._count.audits})
               </Link>
             )}
           </>
         );
+      case 'osintScore': {
+        const score = calculateOsintScore(client.metadata?.osintResearch);
+        return (
+          <Link
+            href={`/crm/clients/${client.id}/osint`}
+            aria-label={`Investigación OSINT de ${client.name}: ${score === null ? 'sin iniciar' : `${score} de 100`}`}
+            title="Abrir ficha de investigación OSINT"
+            className="block truncate px-2 py-1 text-[11px] font-semibold text-sky-800 underline underline-offset-2 hover:text-sky-600"
+          >
+            {score === null ? 'Sin iniciar · Investigar' : `${score}/100 · Abrir`}
+          </Link>
+        );
+      }
       case 'contact':
         return (
           <InlineTextCell
@@ -861,6 +882,7 @@ export default function AuditProspectingPage() {
             ariaLabel={`Clasificación: ${client.name}`}
             onSave={(value) => saveClassification(client, value)}
             disabled={disabled('classification')}
+            dark
           />
         );
       case 'sourceName':
@@ -1082,15 +1104,15 @@ export default function AuditProspectingPage() {
           role="region"
           aria-label="Tabla de prospectos. Desplazate vertical u horizontalmente para ver más filas y columnas."
           tabIndex={0}
-          className="hidden min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain rounded-xl border border-surface-600 bg-surface-900 md:block"
+          className="hidden min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain rounded-xl border border-slate-300 bg-white md:block"
         >
-          <table className="w-full min-w-[1240px] table-fixed border-collapse text-left text-xs leading-4 text-surface-100">
+          <table className="w-full min-w-[1240px] table-fixed border-separate border-spacing-0 text-left text-xs leading-4 text-slate-900">
             <colgroup>
               {visibleColumnDefinitions.map((column) => (
                 <col key={column.id} style={{ width: column.width }} />
               ))}
             </colgroup>
-            <thead className="sticky top-0 z-20 bg-surface-800 text-[10px] font-semibold text-surface-100">
+            <thead className="sticky top-0 z-20 bg-slate-100 text-[10px] font-semibold text-slate-800">
               <tr>
                 {COLUMN_GROUPS.map((group) => {
                   const columns = group.columns.filter((column) => visibleColumns.has(column.id));
@@ -1098,7 +1120,7 @@ export default function AuditProspectingPage() {
                     <th
                       key={group.label}
                       colSpan={columns.length}
-                      className="border border-surface-600 px-2 py-2 text-left uppercase tracking-wide text-surface-200"
+                      className="border border-slate-300 px-2 py-2 text-left uppercase tracking-wide text-slate-700"
                     >
                       {group.label}
                     </th>
@@ -1110,7 +1132,7 @@ export default function AuditProspectingPage() {
                   <th
                     key={column.id}
                     scope="col"
-                    className={`border border-surface-600 px-2 py-2 text-surface-100 ${index === 0 ? 'sticky left-0 z-30 bg-surface-800' : ''}`}
+                    className={`border border-slate-300 px-2 py-2 text-slate-800 ${index === 0 ? 'sticky left-0 z-30 bg-slate-100' : ''}`}
                   >
                     {column.label}
                   </th>
@@ -1120,15 +1142,31 @@ export default function AuditProspectingPage() {
             <tbody>
               {visibleClients.map((client, rowIndex) => {
                 const classification = getClassification(client);
-                const rowColor = CLASSIFICATION_COLORS[classification]
-                  ?? (rowIndex % 2 === 0 ? '#0f172a' : '#132033');
+                const classificationColor = CLASSIFICATION_COLORS[classification];
+                const rowColor = rowIndex % 2 === 0 ? '#ffffff' : '#f8fafc';
+                const audited = isAudited(client);
+                const osintComplete = audited && hasOsintEvidence(client.metadata);
                 return (
                   <tr key={client.id} className="align-middle">
                     {visibleColumnDefinitions.map((column, index) => (
                       <td
                         key={column.id}
-                        className={`border border-surface-700 p-0 ${index === 0 ? 'sticky left-0 z-10' : ''}`}
-                        style={{ backgroundColor: rowColor }}
+                        className={`border border-slate-200 p-0 ${index === 0 ? 'sticky left-0 z-10' : ''}`}
+                        style={{
+                          backgroundColor: column.id === 'classification' && classificationColor
+                            ? classificationColor
+                            : rowColor,
+                          ...(audited && osintComplete
+                            ? {
+                              border: '2px solid transparent',
+                              backgroundImage: `linear-gradient(${column.id === 'classification' && classificationColor ? classificationColor : rowColor}, ${column.id === 'classification' && classificationColor ? classificationColor : rowColor}), linear-gradient(90deg, #22c55e, #22d3ee)`,
+                              backgroundOrigin: 'border-box',
+                              backgroundClip: 'padding-box, border-box',
+                            }
+                            : audited
+                              ? { border: '2px solid #f59e0b' }
+                              : {}),
+                        }}
                       >
                         {renderField(client, column.id)}
                       </td>
@@ -1140,36 +1178,56 @@ export default function AuditProspectingPage() {
           </table>
         </div>
         <div className="min-h-0 flex-1 space-y-2 overflow-y-auto md:hidden">
-          {visibleClients.map((client, rowIndex) => {
+          {visibleClients.map((client) => {
             const classification = getClassification(client);
-            const rowColor = CLASSIFICATION_COLORS[classification]
-              ?? (rowIndex % 2 === 0 ? '#0f172a' : '#132033');
+            const classificationColor = CLASSIFICATION_COLORS[classification];
+            const audited = isAudited(client);
+            const osintComplete = audited && hasOsintEvidence(client.metadata);
             return (
-              <article key={client.id} className="rounded-xl border border-surface-700 p-2" style={{ backgroundColor: rowColor }}>
+              <article
+                key={client.id}
+                className="rounded-xl border border-slate-300 bg-white p-2 text-slate-900"
+                style={osintComplete
+                  ? {
+                    border: '2px solid transparent',
+                    backgroundImage: 'linear-gradient(#ffffff, #ffffff), linear-gradient(90deg, #22c55e, #22d3ee)',
+                    backgroundOrigin: 'border-box',
+                    backgroundClip: 'padding-box, border-box',
+                  }
+                  : audited ? { border: '2px solid #f59e0b' } : undefined}
+              >
                 <div className="grid grid-cols-2 gap-x-2 gap-y-1">
                   {DEFAULT_COLUMNS.map((column) => (
-                    <div key={column} className={column === 'name' || column === 'nextAction' ? 'col-span-2 min-w-0' : 'min-w-0'}>
-                      <div className="px-2 pt-1 text-[10px] font-semibold uppercase tracking-wide text-surface-300">
+                    <div
+                      key={column}
+                      className={column === 'name' || column === 'nextAction' ? 'col-span-2 min-w-0' : 'min-w-0'}
+                      style={column === 'classification' && classificationColor ? { backgroundColor: classificationColor } : undefined}
+                    >
+                      <div className={`px-2 pt-1 text-[10px] font-semibold uppercase tracking-wide ${column === 'classification' ? 'text-white' : 'text-slate-600'}`}>
                         {COLUMN_GROUPS.flatMap((group) => group.columns).find((item) => item.id === column)?.label}
                       </div>
                       {renderField(client, column)}
                     </div>
                   ))}
                 </div>
-                <details className="mt-2 border-t border-surface-700 pt-1">
-                  <summary className="cursor-pointer text-xs font-medium text-surface-200">Más datos y auditoría</summary>
+                <details className="mt-2 border-t border-slate-200 pt-1">
+                  <summary className="cursor-pointer text-xs font-medium text-slate-700">Más datos y auditoría</summary>
                   <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {COLUMN_GROUPS.map((group) => {
                       const columns = group.columns.filter((column) => !DEFAULT_COLUMNS.includes(column.id));
                       return columns.length ? (
-                        <fieldset key={group.label} className="min-w-0 border border-surface-700 p-2">
-                          <legend className="px-1 text-[10px] font-semibold uppercase tracking-wide text-surface-300">
+                        <fieldset key={group.label} className="min-w-0 border border-slate-200 p-2">
+                          <legend className="px-1 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
                             {group.label}
                           </legend>
                           <div className="space-y-1">
                             {columns.map((column) => (
-                              <div key={column.id} className="min-w-0">
-                                <div className="px-2 pt-1 text-[10px] font-medium text-surface-300">{column.label}</div>
+                              <div
+                                key={column.id}
+                                className="min-w-0"
+                                style={column.id === 'classification' && classificationColor ? { backgroundColor: classificationColor } : undefined}
+                              >
+                                <div className={`px-2 pt-1 text-[10px] font-medium ${column.id === 'classification' ? 'text-white' : 'text-slate-600'}`}>{column.label}</div>
                                 {renderField(client, column.id)}
                               </div>
                             ))}
@@ -1184,7 +1242,7 @@ export default function AuditProspectingPage() {
           })}
         </div>
         <p className="mt-2 text-xs text-surface-300">
-          Target amarillo oscuro · Alternative azul · Reference verde · Sin clasificar gris. Editá y salí de la celda para guardar; los desplegables guardan al seleccionarlos.
+          Target amarillo oscuro · Alternative azul · Reference verde · Sin clasificar gris. Borde ámbar: auditado · Borde verde/celeste: auditado + OSINT. Editá y salí de la celda para guardar; los desplegables guardan al seleccionarlos.
         </p>
       </main>
     </div>
