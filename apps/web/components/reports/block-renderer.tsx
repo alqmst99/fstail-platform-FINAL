@@ -3,7 +3,7 @@
 
 import { GRADE_COLORS, GRADE_LABELS, type Grade } from '../../lib/audit-api';
 import type { ReportBlock } from '../../lib/reports-api';
-import { getAuditPackage, parseAuditChecklist } from '../../lib/audit-packages';
+import { getAuditPackage, getAuditPackageAdditionalFields, parseAuditChecklist } from '../../lib/audit-packages';
 
 interface BlockRendererProps {
   blocks: ReportBlock[];
@@ -154,7 +154,7 @@ function AuditSummaryBlock({
   const grade = data['grade'] as Grade | null;
   const score = data['finalScore'] as number | null;
   const scoreScale = data['scoreScale'] === 100 ? 100 : 10;
-  const sections = (data['sections'] as any[]) ?? [];
+  const sections = ((data['sections'] as any[]) ?? []).filter((section) => section.enabled !== false);
   const color = grade ? GRADE_COLORS[grade] : '#64748b';
   const auditPackage = getAuditPackage(typeof data['auditPackageId'] === 'string' ? data['auditPackageId'] : undefined);
   const checklist = parseAuditChecklist(typeof data['auditChecklistJson'] === 'string' ? data['auditChecklistJson'] : undefined);
@@ -202,7 +202,7 @@ function AuditSummaryBlock({
           {checklist.error && <p className="mt-2 text-xs text-amber-200">{checklist.error}</p>}
           {!checklist.error && (
             <dl className="mt-3 grid gap-3 sm:grid-cols-2">
-              {auditPackage.fields.flatMap((field) => {
+              {getAuditPackageAdditionalFields(auditPackage.id).flatMap((field) => {
                 const value = checklist.values[field.key];
                 if (!value) return [];
                 return (

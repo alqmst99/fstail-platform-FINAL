@@ -11,6 +11,9 @@ import { parseAuditImport, type AuditImportDraft } from '../../../../lib/audit-i
 import {
   AUDIT_DETAILED_GUIDE_URL,
   AUDIT_PACKAGES,
+  auditSectionsNeedPackageConfig,
+  configureAuditSections,
+  getAuditPackageAdditionalFields,
   getAuditPackage,
   selectAuditChecklistFields,
   type AuditPackageId,
@@ -188,6 +191,11 @@ export default function NewAuditPage() {
       if (importedAudit?.sections.length) {
         await auditApi.updateSections(audit.id, importedAudit.sections, audit.version);
       }
+      const createdAudit = await auditApi.get(audit.id);
+      const configuredSections = configureAuditSections(createdAudit.sections, auditPackage.id);
+      if (auditSectionsNeedPackageConfig(createdAudit.sections, configuredSections)) {
+        await auditApi.updateSections(audit.id, configuredSections, createdAudit.version);
+      }
       router.push(`/audit/${audit.id}`);
     } catch (err: unknown) {
       if (newAuditId) setCreatedAuditId(newAuditId);
@@ -196,6 +204,9 @@ export default function NewAuditPage() {
       setLoading(false);
     }
   }
+
+  const selectedAuditPackage = getAuditPackage(auditPackageId);
+  const additionalFields = getAuditPackageAdditionalFields(auditPackageId);
 
   return (
     <div className="mx-auto max-w-2xl p-8">
@@ -266,7 +277,7 @@ export default function NewAuditPage() {
           />
         </div>
 
-        <section className="space-y-4 rounded-lg border border-surface-700 bg-surface-900 p-4">
+        <div>
           <div>
             <label htmlFor="audit-package" className="mb-1.5 block text-sm font-medium text-surface-300">
               Tipo de auditoría
@@ -286,70 +297,32 @@ export default function NewAuditPage() {
                 </option>
               ))}
             </select>
-            {getAuditPackage(auditPackageId) && (
+            {selectedAuditPackage && (
               <>
                 <p className="mt-2 text-xs leading-relaxed text-surface-300">
-                  {getAuditPackage(auditPackageId)?.description}
+                  {selectedAuditPackage.description}
                 </p>
                 <p className="mt-1 text-xs text-gold-200">
-                  Entrega: {getAuditPackage(auditPackageId)?.deliverable}
+                  Entrega: {selectedAuditPackage.deliverable}
                 </p>
               </>
             )}
           </div>
 
-          {getAuditPackage(auditPackageId)?.authorizationRequired && (
-            <p className="rounded-md border border-amber-400/40 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-100">
+          {selectedAuditPackage?.authorizationRequired && (
+            <p className="mt-3 rounded-md border border-amber-400/40 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-100">
               Solo con NDA y autorización escrita del titular, con alcance delimitado. Este formulario no ejecuta escaneos.
               No incluyas contraseñas, tokens ni datos personales en los campos o el PDF.
             </p>
           )}
 
-          <div className="space-y-3">
-            {getAuditPackage(auditPackageId)?.fields.map((field) => (
-              <label key={field.key} className="block text-sm font-medium text-surface-300">
-                {field.kind === 'checkbox' ? (
-                  <span className="flex items-start gap-2">
-                    <input
-                      type="checkbox"
-                      checked={auditChecklist[field.key] === 'true'}
-                      onChange={(event) => setAuditChecklist((current) => ({
-                        ...current,
-                        [field.key]: event.target.checked ? 'true' : 'false',
-                      }))}
-                      required={field.required}
-                      className="mt-0.5 accent-amber-400"
-                    />
-                    <span>{field.label}</span>
-                  </span>
-                ) : (
-                  <>
-                    {field.label}
-                    <textarea
-                      value={auditChecklist[field.key] ?? ''}
-                      onChange={(event) => setAuditChecklist((current) => ({
-                        ...current,
-                        [field.key]: event.target.value,
-                      }))}
-                      required={field.required}
-                      maxLength={20000}
-                      rows={3}
-                      placeholder={field.hint}
-                      className="mt-1.5 w-full resize-y rounded-md border border-surface-600 bg-surface-950 px-3 py-2 text-sm font-normal text-surface-50 placeholder:text-surface-500 outline-none focus:border-gold-500"
-                    />
-                  </>
-                )}
-                {field.kind === 'checkbox' && (
-                  <span className="mt-1 block pl-6 text-xs font-normal text-surface-400">{field.hint}</span>
-                )}
-              </label>
-            ))}
-          </div>
-
-          <div className="border-t border-surface-700 pt-3">
-            <h2 className="text-sm font-semibold text-surface-100">Páginas y referencias para este plan</h2>
-            <ul className="mt-2 space-y-2">
-              {getAuditPackage(auditPackageId)?.resources.map((resource) => (
+          {selectedAuditPackage && (
+            <details className="mt-3 rounded-lg border border-surface-700 bg-surface-900 px-4 py-3">
+              <summary className="cursor-pointer text-sm font-medium text-surface-200">
+                Herramientas y guía del plan
+              </summary>
+              <ul className="mt-3 space-y-3">
+                {selectedAuditPackage.resources.map((resource) => (
                 <li key={resource.url} className="text-sm">
                   <p className="font-medium text-surface-100">{resource.label}</p>
                   <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
@@ -372,17 +345,14 @@ export default function NewAuditPage() {
                   </div>
                   {resource.note && <p className="mt-0.5 text-xs text-surface-400">{resource.note}</p>}
                 </li>
-              ))}
-            </ul>
-            <div className="mt-3 border-t border-surface-700 pt-3">
-              <p className="text-sm font-medium text-surface-100">Revisión manual · UX & conversión</p>
-              <p className="mt-1 text-xs text-surface-400">Recorré páginas públicas seleccionadas, sin iniciar sesión, enviar formularios ni rastrear el sitio en lote.</p>
-              <a href={AUDIT_DETAILED_GUIDE_URL} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-sm text-sky-300 underline underline-offset-2 hover:text-sky-200">
+                ))}
+              </ul>
+              <a href={AUDIT_DETAILED_GUIDE_URL} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm text-sky-300 underline underline-offset-2 hover:text-sky-200">
                 Ver guía completa →
               </a>
-            </div>
-          </div>
-        </section>
+            </details>
+          )}
+        </div>
 
         <div>
           <label className="mb-1.5 block text-sm font-medium text-surface-300">Cliente (opcional)</label>
@@ -446,6 +416,45 @@ export default function NewAuditPage() {
             className="w-full resize-y rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder:text-surface-500 outline-none focus:border-gold-500"
           />
         </div>
+
+        {additionalFields.map((field) => (
+          <label key={field.key} className="block text-sm font-medium text-surface-300">
+            {field.kind === 'checkbox' ? (
+              <span className="flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  checked={auditChecklist[field.key] === 'true'}
+                  onChange={(event) => setAuditChecklist((current) => ({
+                    ...current,
+                    [field.key]: event.target.checked ? 'true' : 'false',
+                  }))}
+                  required={field.required}
+                  className="mt-0.5 accent-amber-400"
+                />
+                <span>{field.label}</span>
+              </span>
+            ) : (
+              <>
+                {field.label}
+                <textarea
+                  value={auditChecklist[field.key] ?? ''}
+                  onChange={(event) => setAuditChecklist((current) => ({
+                    ...current,
+                    [field.key]: event.target.value,
+                  }))}
+                  required={field.required}
+                  maxLength={20000}
+                  rows={field.key === 'authorizedScope' || field.key === 'competitorComparison' ? 4 : 3}
+                  placeholder={field.hint}
+                  className="mt-1.5 w-full resize-y rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm font-normal text-surface-50 placeholder:text-surface-500 outline-none focus:border-gold-500"
+                />
+              </>
+            )}
+            {field.kind === 'checkbox' && (
+              <span className="mt-1 block pl-6 text-xs font-normal text-surface-400">{field.hint}</span>
+            )}
+          </label>
+        ))}
 
         {error && (
           <div className="rounded bg-red-950 p-3 text-red-300">

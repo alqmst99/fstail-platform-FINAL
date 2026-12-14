@@ -1,3 +1,5 @@
+import type { AuditSection } from './audit-api';
+
 export type AuditPackageId = 'free' | 'express' | 'pro' | 'technical';
 
 export interface AuditPackageField {
@@ -20,6 +22,7 @@ export interface AuditPackage {
   price: string;
   description: string;
   deliverable: string;
+  sectionKeys: string[];
   fields: AuditPackageField[];
   resources: AuditResource[];
   authorizationRequired?: boolean;
@@ -98,6 +101,7 @@ export const AUDIT_PACKAGES: AuditPackage[] = [
     price: 'Gratis',
     description: 'Nota de 0 a 100, tres hallazgos con captura, velocidad pública y ficha de Google. Sin llamada ni acceso a sistemas.',
     deliverable: 'Informe breve de una página; no se descuenta de un proyecto.',
+    sectionKeys: ['mobileResponsive', 'performance', 'contactConversion', 'businessProfile', 'builtwith', 'whois', 'accessibility', 'uxConversion'],
     fields: [
       { key: 'scoreAndDate', label: 'Puntaje (0–100) y fecha', hint: 'Anotá cómo se obtuvo la nota y cuándo se revisó.' },
       { key: 'mobileFirstScreen', label: 'Primera pantalla en celular', hint: '¿El encabezado tapa el servicio o la acción principal? Describí lo visible.' },
@@ -114,6 +118,11 @@ export const AUDIT_PACKAGES: AuditPackage[] = [
     price: 'USD 350–750',
     description: 'PDF de 5–8 páginas, revisión únicamente pública. El importe se descuenta al 100% si firman un proyecto dentro de 30 días.',
     deliverable: 'Portada, capturas, hallazgos priorizados, SEO básico, HTTPS visible, contacto y plan sugerido.',
+    sectionKeys: [
+      'mobileResponsive', 'performance', 'sslPublic', 'contactConversion', 'businessProfile',
+      'seoBasics', 'accessibilityPublic', 'pageIntegrity', 'analyticsVisible', 'stackPublic',
+      'builtwith', 'whois', 'accessibility', 'uxConversion',
+    ],
     fields: [
       { key: 'mobileHeader', label: 'Experiencia móvil y encabezado', hint: 'URL y captura; anotá si el servicio o CTA queda tapado.' },
       { key: 'performance', label: 'PageSpeed', hint: 'URL, fecha, móvil/escritorio y puntajes visibles.' },
@@ -131,6 +140,11 @@ export const AUDIT_PACKAGES: AuditPackage[] = [
     price: 'USD 1.200–2.500',
     description: 'Incluye Express, comparación manual con 2–3 competidores, accesibilidad visible del formulario, plan de cuatro semanas y llamada de 45 minutos.',
     deliverable: 'PDF comparativo, acciones priorizadas a 30 días y llamada de entrega. Sigue sin acceso al servidor.',
+    sectionKeys: [
+      'mobileResponsive', 'performance', 'sslPublic', 'contactConversion', 'businessProfile',
+      'seoBasics', 'accessibilityPublic', 'pageIntegrity', 'analyticsVisible', 'stackPublic',
+      'builtwith', 'whois', 'accessibility', 'uxConversion',
+    ],
     fields: [
       { key: 'mobileHeader', label: 'Experiencia móvil y encabezado', hint: 'URL y captura; anotá si el servicio o CTA queda tapado.' },
       { key: 'performance', label: 'PageSpeed', hint: 'URL, fecha, móvil/escritorio y puntajes visibles.' },
@@ -151,6 +165,11 @@ export const AUDIT_PACKAGES: AuditPackage[] = [
     price: 'USD 2.500–6.000',
     description: 'Solo con acuerdo de confidencialidad y autorización escrita que delimite exactamente los activos y métodos permitidos.',
     deliverable: 'Informe limitado al alcance autorizado; registra accesos utilizados y su revocación. No incluir claves en el PDF.',
+    sectionKeys: [
+      'mobileResponsive', 'performance', 'sslPublic', 'contactConversion', 'seoBasics',
+      'accessibilityPublic', 'pageIntegrity', 'analyticsVisible', 'stackPublic', 'technicalSeo',
+      'builtwith', 'whois', 'ssl', 'accessibility', 'uxConversion',
+    ],
     authorizationRequired: true,
     fields: [
       { key: 'authorizationConfirmed', label: 'Confirmo que hay NDA y autorización escrita vigentes', hint: 'No iniciar trabajo técnico sin confirmación documental.', kind: 'checkbox', required: true },
@@ -211,12 +230,109 @@ export function getAuditPackage(id: string | undefined): AuditPackage | undefine
   return AUDIT_PACKAGES.find((auditPackage) => auditPackage.id === id);
 }
 
+export function getAuditPackageSectionKeys(id: string | undefined): Set<string> | undefined {
+  const auditPackage = getAuditPackage(id);
+  return auditPackage ? new Set(auditPackage.sectionKeys) : undefined;
+}
+
+const EXISTING_AUDIT_SECTION_FIELDS = new Set([
+  'scoreAndDate',
+  'mobileFirstScreen',
+  'mobileHeader',
+  'publicSpeed',
+  'performance',
+  'googleProfile',
+  'businessProfile',
+  'topFindings',
+  'findings',
+  'httpsAndContact',
+  'seoBasics',
+  'formAccessibility',
+  'technicalSeo',
+]);
+
+const PACKAGE_MANAGED_SECTION_KEYS = new Set([
+  'mobileResponsive',
+  'performance',
+  'sslPublic',
+  'contactConversion',
+  'businessProfile',
+  'seoBasics',
+  'accessibilityPublic',
+  'pageIntegrity',
+  'analyticsVisible',
+  'stackPublic',
+  'builtwith',
+  'whois',
+  'ssl',
+  'securityHeaders',
+  'siteCheck',
+  'technicalSeo',
+  'accessibility',
+  'uxConversion',
+]);
+
+const PACKAGE_ONLY_SECTION_LABELS: Record<string, string> = {
+  builtwith: 'BuiltWith — Stack y tecnologías',
+  whois: 'Whois — Dominio',
+  ssl: 'SSL Checker — Seguridad básica',
+  technicalSeo: 'SEO técnico autorizado',
+  accessibility: 'WAVE — Accesibilidad',
+  uxConversion: 'Revisión manual — UX y conversión',
+};
+
+export function getAuditPackageAdditionalFields(id: string | undefined): AuditPackageField[] {
+  return getAuditPackage(id)?.fields.filter((field) => !EXISTING_AUDIT_SECTION_FIELDS.has(field.key)) ?? [];
+}
+
+export function isPackageManagedSection(key: string): boolean {
+  return PACKAGE_MANAGED_SECTION_KEYS.has(key);
+}
+
+export function configureAuditSections(
+  sections: AuditSection[],
+  packageId: string | undefined,
+): AuditSection[] {
+  const enabledKeys = getAuditPackageSectionKeys(packageId);
+  if (!enabledKeys) return sections;
+  const configured = sections.map((section) =>
+    PACKAGE_MANAGED_SECTION_KEYS.has(section.key)
+      ? { ...section, enabled: enabledKeys.has(section.key) }
+      : section,
+  );
+  for (const key of enabledKeys) {
+    const label = PACKAGE_ONLY_SECTION_LABELS[key];
+    if (label && !configured.some((section) => section.key === key)) {
+      configured.push({
+        key,
+        label,
+        weight: 0,
+        enabled: true,
+        completed: false,
+        score: null,
+        observations: '',
+        evidenceUrls: [],
+      });
+    }
+  }
+  return configured;
+}
+
+export function auditSectionsNeedPackageConfig(
+  sections: AuditSection[],
+  configuredSections: AuditSection[],
+): boolean {
+  return sections.length !== configuredSections.length
+    || configuredSections.some((section, index) => section.enabled !== sections[index]?.enabled);
+}
+
 export function selectAuditChecklistFields(
   auditPackage: AuditPackage,
   values: Record<string, string>,
 ): Record<string, string> {
   const selected: Record<string, string> = {};
   for (const field of auditPackage.fields) {
+    if (EXISTING_AUDIT_SECTION_FIELDS.has(field.key)) continue;
     const value = values[field.key];
     if (value !== undefined) selected[field.key] = value;
   }

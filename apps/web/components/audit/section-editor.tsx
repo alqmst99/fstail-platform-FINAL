@@ -2,9 +2,15 @@
 // apps/web/components/audit/section-editor.tsx
 // Interactive section scoring form with auto-save on blur.
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { auditApi, GRADE_COLORS, type AuditSection, type AuditDetail } from '../../lib/audit-api';
-import { AUDIT_DETAILED_GUIDE_URL } from '../../lib/audit-packages';
+import {
+  AUDIT_DETAILED_GUIDE_URL,
+  auditSectionsNeedPackageConfig,
+  configureAuditSections,
+  getAuditPackageSectionKeys,
+  isPackageManagedSection,
+} from '../../lib/audit-packages';
 
 interface GuidanceResource {
   label: string;
@@ -122,17 +128,39 @@ const SECTION_GUIDANCE: Record<string, { purpose: string; steps: string[]; resou
 
 interface SectionEditorProps {
   audit: AuditDetail;
+  auditPackageId?: string;
   onSave: (updated: AuditDetail) => void;
 }
 
-export function SectionEditor({ audit, onSave }: SectionEditorProps) {
-  const [sections, setSections] = useState<AuditSection[]>(audit.sections);
+export function SectionEditor({ audit, auditPackageId, onSave }: SectionEditorProps) {
+  const [sections, setSections] = useState<AuditSection[]>(
+    () => audit.status === 'DONE' || audit.status === 'ARCHIVED'
+      ? audit.sections
+      : configureAuditSections(audit.sections, auditPackageId),
+  );
   const [version, setVersion] = useState(audit.version);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
+  const previousPackageId = useRef(auditPackageId);
+  const syncedAuditVersion = useRef(audit.version);
+  const initialPackageConfigPending = useRef(Boolean(auditPackageId
+    && audit.status !== 'DONE'
+    && audit.status !== 'ARCHIVED'
+    && auditSectionsNeedPackageConfig(
+      audit.sections,
+      configureAuditSections(audit.sections, auditPackageId),
+    )));
 
   const isDone = audit.status === 'DONE' || audit.status === 'ARCHIVED';
+
+  useEffect(() => {
+    if (previousPackageId.current === auditPackageId) return;
+    previousPackageId.current = auditPackageId;
+    if (auditPackageId) {
+      setSections((current) => configureAuditSections(current, auditPackageId));
+    }
+  }, [auditPackageId]);
 
   const updateSection = useCallback((key: string, field: keyof AuditSection, value: unknown) => {
     setSections((prev) =>
@@ -155,10 +183,11 @@ export function SectionEditor({ audit, onSave }: SectionEditorProps) {
     setError('');
 
     try {
-      const result = await auditApi.updateSections(audit.id, toSave, version);
-      setVersion(result.version);
+      await auditApi.updateSections(audit.id, toSave, version);
+      const updated = await auditApi.get(audit.id);
+      setVersion(updated.version);
       setLastSaved(new Date());
-      onSave(result);
+      onSave(updated);
     } catch (err: any) {
       if (err.message?.includes('409') || err.message?.includes('conflict')) {
         setError('Otro usuario guardó esta auditoría. Por favor recargá la página.');
@@ -170,6 +199,21 @@ export function SectionEditor({ audit, onSave }: SectionEditorProps) {
     }
   }, [audit.id, sections, version, onSave]);
 
+  useEffect(() => {
+    if (!initialPackageConfigPending.current) return;
+    initialPackageConfigPending.current = false;
+    if (!isDone) {
+      void save(configureAuditSections(audit.sections, auditPackageId));
+    }
+  }, [audit.sections, auditPackageId, isDone, save]);
+
+  useEffect(() => {
+    if (syncedAuditVersion.current === audit.version) return;
+    syncedAuditVersion.current = audit.version;
+    setVersion(audit.version);
+    setSections(audit.sections);
+  }, [audit.version, audit.sections]);
+
   const updateAndSaveSection = useCallback((key: string, field: keyof AuditSection, value: unknown) => {
     const updatedSections = sections.map((section) =>
       section.key === key ? { ...section, [field]: value } : section,
@@ -178,6 +222,10 @@ export function SectionEditor({ audit, onSave }: SectionEditorProps) {
     void save(updatedSections);
   }, [save, sections]);
 
+  const packageSectionKeys = getAuditPackageSectionKeys(auditPackageId);
+  const visibleSections = sections.filter((section) =>
+    !packageSectionKeys || !isPackageManagedSection(section.key) || packageSectionKeys.has(section.key),
+  );
   const activeSections = sections.filter((s) => s.enabled !== false);
   const activeProgress = activeSections.filter((s) => s.score !== null).length;
   const completedCount = activeSections.filter((section) => section.completed).length;
@@ -233,7 +281,7 @@ export function SectionEditor({ audit, onSave }: SectionEditorProps) {
       </div>
 
       {/* Sections */}
-      {sections.map((section) => (
+      {visibleSections.map((section) => (
         <SectionCard
           key={section.key}
           section={section}
