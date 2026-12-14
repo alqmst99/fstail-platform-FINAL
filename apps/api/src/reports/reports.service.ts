@@ -288,6 +288,9 @@ export class ReportsService {
           scoreScale:   100,
           auditPackageId: generalInfo['auditPackageId'] ?? null,
           auditChecklistJson: generalInfo['auditChecklistJson'] ?? null,
+          websiteUrl: generalInfo['websiteUrl'] ?? null,
+          digitalPresenceUnavailable: generalInfo['digitalPresenceUnavailable'] === 'true',
+          socialLinks: generalInfo['socialLinks'] ?? null,
           disclaimer:   generalInfo['disclaimer']
             ?? 'revisión de información pública, no es auditoría de seguridad',
           grade:        scoreResult.grade,

@@ -158,12 +158,17 @@ function AuditSummaryBlock({
   const color = grade ? GRADE_COLORS[grade] : '#64748b';
   const auditPackage = getAuditPackage(typeof data['auditPackageId'] === 'string' ? data['auditPackageId'] : undefined);
   const checklist = parseAuditChecklist(typeof data['auditChecklistJson'] === 'string' ? data['auditChecklistJson'] : undefined);
+  const socialLinks = typeof data['socialLinks'] === 'string'
+    ? data['socialLinks'].split(/\r?\n/).map((value) => value.trim()).filter(isHttpUrl)
+    : [];
+  const websiteUrl = typeof data['websiteUrl'] === 'string' ? data['websiteUrl'] : '';
+  const websiteUrlIsPublic = isHttpUrl(websiteUrl);
 
   return (
     <div className="rounded-lg border border-surface-700 bg-surface-800 overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-surface-700 px-5 py-4">
-        <div>
+      <div className="flex flex-col gap-3 border-b border-surface-700 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div className="min-w-0">
           <h3 className="text-base font-semibold text-surface-50">
             {String(data['title'] ?? 'Audit')}
           </h3>
@@ -173,7 +178,7 @@ function AuditSummaryBlock({
   </p>
 )}
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 sm:justify-end">
           {score !== null && (
             <div className="text-right">
               <p className="text-2xl font-bold tabular-nums" style={{ color }}>
@@ -194,8 +199,41 @@ function AuditSummaryBlock({
         {String(data['disclaimer'] ?? 'Revisión de información pública; no es una auditoría de seguridad.')}
       </p>
 
+      {(websiteUrl || data['digitalPresenceUnavailable'] === true || socialLinks.length > 0) && (
+        <section className="grid gap-3 border-b border-surface-700 px-4 py-4 text-sm sm:grid-cols-2 sm:px-5">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-surface-400">Presencia web</p>
+            {data['digitalPresenceUnavailable'] === true ? (
+              <p className="mt-1 text-surface-200">No tiene página web</p>
+            ) : websiteUrl && websiteUrlIsPublic ? (
+              <a href={websiteUrl} target="_blank" rel="noopener noreferrer" className="mt-1 block break-all text-sky-300 underline underline-offset-2">
+                {websiteUrl}
+              </a>
+            ) : websiteUrl ? (
+              <p className="mt-1 break-all text-surface-200">{websiteUrl}</p>
+            ) : (
+              <p className="mt-1 text-surface-300">Sin URL registrada</p>
+            )}
+          </div>
+          {socialLinks.length > 0 && (
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-surface-400">Redes sociales públicas del negocio</p>
+              <ul className="mt-1 space-y-1">
+                {socialLinks.map((url) => (
+                  <li key={url} className="break-all">
+                    <a href={url} target="_blank" rel="noopener noreferrer" className="text-sky-300 underline underline-offset-2">
+                      {url}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
+
       {auditPackage && (
-        <section className="border-b border-surface-700 px-5 py-4">
+        <section className="border-b border-surface-700 px-4 py-4 sm:px-5">
           <h4 className="text-sm font-semibold text-surface-100">
             {auditPackage.label} · {auditPackage.price}
           </h4>
@@ -354,4 +392,13 @@ function ApplicationSummaryBlock({ data }: { data: Record<string, unknown> }) {
       )}
     </div>
   );
+}
+
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
 }

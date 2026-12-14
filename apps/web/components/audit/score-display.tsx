@@ -20,11 +20,13 @@ export function ScoreDisplay({ result, size = 'lg' }: ScoreDisplayProps) {
   const color = grade ? GRADE_COLORS[grade] : '#334155';
 
   return (
-    <div className="flex flex-col items-center gap-2">
+    <div className={`flex min-w-0 items-center gap-3 ${size === 'lg' ? 'flex-row sm:flex-col sm:gap-2' : 'flex-col gap-2'}`}>
 
       {/* Ring */}
-      <div className="relative" style={{ width: dim, height: dim }}>
-        <svg width={dim} height={dim} style={{ transform: 'rotate(-90deg)' }}>
+      <div
+        className={size === 'lg' ? 'relative h-24 w-24 shrink-0 sm:h-28 sm:w-28' : 'relative h-[72px] w-[72px] shrink-0'}
+      >
+        <svg viewBox={`0 0 ${dim} ${dim}`} className="h-full w-full" style={{ transform: 'rotate(-90deg)' }}>
           {/* Track */}
           <circle
             cx={dim / 2} cy={dim / 2} r={r}
@@ -67,7 +69,7 @@ export function ScoreDisplay({ result, size = 'lg' }: ScoreDisplayProps) {
 
       {/* Grade badge */}
       {grade && (
-        <div className="flex flex-col items-center">
+        <div className={`flex min-w-0 flex-col ${size === 'lg' ? 'items-start sm:items-center' : 'items-center'}`}>
           <span
             className={`font-bold ${size === 'lg' ? 'text-2xl' : 'text-lg'}`}
             style={{ color }}
@@ -81,8 +83,8 @@ export function ScoreDisplay({ result, size = 'lg' }: ScoreDisplayProps) {
       )}
 
       {/* Progress text */}
-      <span className="text-sm text-surface-300">
-        {scoredSections}/{totalSections} sections
+      <span className="text-center text-xs leading-5 text-surface-300 sm:text-sm">
+        {scoredSections}/{totalSections} secciones puntuadas
         {isComplete && ' ✓'}
       </span>
     </div>

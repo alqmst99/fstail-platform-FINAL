@@ -134,10 +134,15 @@ export const auditApi = {
 
   reopen: (id: string) => api<AuditSummary>(`/audits/${id}/reopen`, { method: 'POST' }),
 
-  updateSections: (id: string, sections: Partial<AuditSection>[], version: number) =>
+  updateSections: (
+    id: string,
+    sections: Partial<AuditSection>[],
+    version: number,
+    options: { configurationOnly?: boolean } = {},
+  ) =>
     api<AuditDetail & { isComplete: boolean }>(`/audits/${id}/sections`, {
       method: 'PATCH',
-      body: { sections, version },
+      body: { sections, version, ...options },
     }),
 
   submit: (id: string) =>

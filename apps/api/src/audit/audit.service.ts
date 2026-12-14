@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { paginate } from '../common/dto/pagination.dto';
-import { calculateScore, mergeSections } from './audit.scoring';
+import { calculateScore, isPackageConfigurationOnly, mergeSections } from './audit.scoring';
 type AuditStatus = 'DRAFT' | 'IN_PROGRESS' | 'DONE' | 'ARCHIVED';
 import type {
   CreateAuditDto,
@@ -233,8 +233,12 @@ export class AuditService {
   ) {
     const audit = await this.assertAuditExists(id, workspaceId);
 
-    if (audit.status === 'DONE' as AuditStatus || audit.status === 'ARCHIVED' as AuditStatus) {
+    const isCompleted = audit.status === 'DONE' as AuditStatus || audit.status === 'ARCHIVED' as AuditStatus;
+    if (isCompleted && !dto.configurationOnly) {
       throw new ForbiddenException('Cannot edit a completed or archived audit');
+    }
+    if (dto.configurationOnly && !isCompleted) {
+      throw new BadRequestException('Package-only section changes are reserved for completed audits');
     }
 
     // Optimistic lock check
@@ -248,6 +252,9 @@ export class AuditService {
 
     // Merge incoming section updates with existing stored sections
     const existingSections = (audit.sections as any[]) ?? [];
+    if (dto.configurationOnly && !isPackageConfigurationOnly(existingSections, dto.sections)) {
+      throw new ForbiddenException('Completed audits only allow changes to package section visibility');
+    }
     const merged = mergeSections(existingSections, dto.sections);
 
     // Recalculate score

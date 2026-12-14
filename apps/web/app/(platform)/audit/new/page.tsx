@@ -61,6 +61,8 @@ export default function NewAuditPage() {
   const [clientId, setClientId] = useState(searchParams.get('clientId') ?? '');
   const [projectId, setProjectId] = useState('');
   const [websiteUrl, setWebsiteUrl] = useState('');
+  const [websiteUnavailable, setWebsiteUnavailable] = useState(false);
+  const [socialLinks, setSocialLinks] = useState('');
   const [industry, setIndustry] = useState('');
   const [objective, setObjective] = useState('');
   const [context, setContext] = useState('');
@@ -124,6 +126,8 @@ export default function NewAuditPage() {
       setClientId('');
       setTitle(imported.title);
       setWebsiteUrl(imported.generalInfo.websiteUrl ?? '');
+      setWebsiteUnavailable(imported.generalInfo.digitalPresenceUnavailable === 'true');
+      setSocialLinks(imported.generalInfo.socialLinks ?? '');
       setIndustry(imported.generalInfo.industry ?? '');
       setObjective(imported.generalInfo.objective ?? '');
       setContext(imported.generalInfo.context ?? '');
@@ -145,7 +149,9 @@ export default function NewAuditPage() {
     try {
       const generalInfo = Object.fromEntries(
         Object.entries({
-          websiteUrl,
+          websiteUrl: websiteUnavailable ? '' : websiteUrl,
+          digitalPresenceUnavailable: websiteUnavailable ? 'true' : '',
+          socialLinks,
           industry,
           objective,
           context,
@@ -174,7 +180,7 @@ export default function NewAuditPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl p-8">
+    <div className="mx-auto w-full max-w-2xl p-4 sm:p-6 lg:p-8">
 
       <h1 className="mb-2 text-2xl font-bold text-surface-50">Nueva auditoría web</h1>
       <p className="mb-6 text-sm text-surface-300">
@@ -184,8 +190,8 @@ export default function NewAuditPage() {
       <form onSubmit={createAudit} className="space-y-5">
 
         <section className="rounded-lg border border-surface-700 bg-surface-900 p-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
+          <div className="flex flex-col items-start justify-between gap-3 sm:flex-row">
+            <div className="min-w-0">
               <h2 className="text-sm font-semibold text-surface-100">Importar informe de auditoría</h2>
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-surface-300">
                 Acepta JSON de auditoría o un informe .txt. Importá únicamente evidencias de páginas públicas permitidas.
@@ -195,12 +201,12 @@ export default function NewAuditPage() {
             <button
               type="button"
               onClick={downloadAuditImportExample}
-              className="rounded-md border border-surface-600 px-3 py-2 text-xs text-surface-200 hover:border-gold-500 hover:text-gold-300"
+              className="w-full rounded-md border border-surface-600 px-3 py-2 text-xs text-surface-200 hover:border-gold-500 hover:text-gold-300 sm:w-auto"
             >
               Descargar plantilla JSON
             </button>
           </div>
-          <label className="mt-3 inline-flex cursor-pointer items-center rounded-md border border-surface-600 px-3 py-2 text-sm text-surface-200 hover:border-gold-500">
+          <label className="mt-3 inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-md border border-surface-600 px-3 py-2 text-sm text-surface-200 hover:border-gold-500">
             {importingFile ? 'Leyendo informe…' : 'Elegir JSON o informe .txt'}
             <input
               type="file"
@@ -244,7 +250,20 @@ export default function NewAuditPage() {
 
         <div>
           <label className="mb-1.5 block text-sm font-medium text-surface-300">Cliente (opcional)</label>
-          <select value={clientId} onChange={(e) => setClientId(e.target.value)} disabled={loadingOptions} className="w-full rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder:text-surface-400 outline-none focus:border-gold-500">
+          <select value={clientId} onChange={(e) => {
+            const nextClientId = e.target.value;
+            setClientId(nextClientId);
+            const selectedClient = clients.find((client) => client.id === nextClientId);
+            if (selectedClient) {
+              setWebsiteUrl(selectedClient.website ?? '');
+              setWebsiteUnavailable(selectedClient.metadata.digitalPresenceUnavailable === true);
+              setSocialLinks(typeof selectedClient.metadata.socialLinks === 'string' ? selectedClient.metadata.socialLinks : '');
+            } else {
+              setWebsiteUrl('');
+              setWebsiteUnavailable(false);
+              setSocialLinks('');
+            }
+          }} disabled={loadingOptions} className="w-full rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder:text-surface-400 outline-none focus:border-gold-500">
             <option value="">Sin cliente</option>
             {clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
           </select>
@@ -258,17 +277,44 @@ export default function NewAuditPage() {
           </select>
         </div>
 
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-surface-300">Sitio web</label>
-          <input
-            type="url"
-            value={websiteUrl}
-            onChange={(e) => setWebsiteUrl(e.target.value)}
-            maxLength={2048}
-            placeholder="https://ejemplo.com"
-            className="w-full rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder:text-surface-400 outline-none focus:border-gold-500"
-          />
-        </div>
+        <section className="space-y-3 rounded-lg border border-surface-700 bg-surface-900/70 p-4">
+          <label className="flex items-start gap-2 text-sm font-medium text-surface-200">
+            <input
+              type="checkbox"
+              checked={websiteUnavailable}
+              onChange={(event) => setWebsiteUnavailable(event.target.checked)}
+              className="mt-1 h-4 w-4 accent-gold-500"
+            />
+            <span>No tiene página web</span>
+          </label>
+          {!websiteUnavailable && (
+            <label className="block text-sm font-medium text-surface-300">
+              Sitio web
+              <input
+                type="url"
+                value={websiteUrl}
+                onChange={(e) => setWebsiteUrl(e.target.value)}
+                maxLength={2048}
+                placeholder="https://ejemplo.com"
+                className="mt-1.5 w-full rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder:text-surface-400 outline-none focus:border-gold-500"
+              />
+            </label>
+          )}
+          <label className="block text-sm font-medium text-surface-300">
+            Redes sociales públicas del negocio
+            <textarea
+              value={socialLinks}
+              onChange={(event) => setSocialLinks(event.target.value)}
+              maxLength={10000}
+              rows={3}
+              placeholder="Una URL pública por línea (Instagram, Facebook, LinkedIn, etc.)"
+              className="mt-1.5 w-full resize-y rounded-md border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-50 placeholder:text-surface-400 outline-none focus:border-gold-500"
+            />
+            <span className="mt-1 block text-xs font-normal leading-relaxed text-surface-400">
+              Registrá perfiles del negocio publicados oficialmente para elegir un canal de contacto; no agregues cuentas personales ni datos privados.
+            </span>
+          </label>
+        </section>
 
         <div>
           <label className="mb-1.5 block text-sm font-medium text-surface-300">Industria</label>
@@ -318,7 +364,7 @@ export default function NewAuditPage() {
 
         <button
           disabled={loading}
-          className="rounded-md bg-gold-500 px-4 py-2 text-sm font-semibold text-surface-900 hover:bg-gold-400"
+          className="w-full rounded-md bg-gold-500 px-4 py-2.5 text-sm font-semibold text-surface-900 hover:bg-gold-400 sm:w-auto"
         >
           {loading ? 'Creando…' : 'Crear auditoría'}
         </button>

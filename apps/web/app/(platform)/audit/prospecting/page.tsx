@@ -148,9 +148,9 @@ const CLASSIFICATION_LABELS: Record<ProspectClassification, string> = {
 };
 
 const CLASSIFICATION_COLORS: Record<ProspectClassification, string | null> = {
-  TARGET: '#3b2d0b',
-  ALTERNATIVE: '#102d48',
-  REFERENCE: '#10392d',
+  TARGET: '#fef3c7',
+  ALTERNATIVE: '#dbeafe',
+  REFERENCE: '#dcfce7',
   UNCLASSIFIED: null,
 };
 
@@ -238,14 +238,12 @@ function InlineSelectCell({
   onSave,
   ariaLabel,
   disabled = false,
-  dark = false,
 }: {
   value: string;
   options: SelectOption[];
   onSave: (value: string) => void;
   ariaLabel: string;
   disabled?: boolean;
-  dark?: boolean;
 }) {
   const selectOptions = value && !options.some((option) => option.value === value)
     ? [{ value, label: value }, ...options]
@@ -258,7 +256,7 @@ function InlineSelectCell({
       onChange={(event) => onSave(event.target.value)}
       disabled={disabled}
       title={selectOptions.find((option) => option.value === value)?.label}
-      className={`w-full min-w-0 cursor-pointer truncate border border-transparent bg-transparent px-1.5 py-1 text-[11px] leading-4 hover:border-slate-400 focus:border-gold-500 focus:outline-none disabled:opacity-60 ${dark ? 'text-white focus:bg-slate-800' : 'text-slate-900 focus:bg-white'}`}
+      className="w-full min-w-0 cursor-pointer truncate border border-transparent bg-transparent px-1.5 py-1 text-[11px] leading-4 text-slate-900 hover:border-slate-400 focus:border-gold-500 focus:bg-white focus:outline-none disabled:opacity-60"
     >
       {selectOptions.map((option) => (
         <option key={`${option.value}-${option.label}`} value={option.value} className="bg-white text-slate-900">{option.label}</option>
@@ -421,6 +419,35 @@ function exportProspectsCsv(clients: Client[]) {
 function isSameMarket(client: Client, prospect: ImportedProspect) {
   return String(client.metadata?.market ?? '').trim().toLowerCase()
     === String(prospect.metadata.market ?? '').trim().toLowerCase();
+}
+
+function getAuditBorderStyle(index: number, columnCount: number, osintComplete: boolean) {
+  const start = '#38bdf8';
+  const end = '#84cc16';
+  const colorAt = osintComplete
+    ? blendHexColors(start, end, columnCount > 1 ? index / (columnCount - 1) : 0)
+    : '#22c55e';
+
+  return {
+    borderTop: `2px solid ${colorAt}`,
+    borderBottom: `2px solid ${colorAt}`,
+    ...(index === 0 ? { borderLeft: `2px solid ${osintComplete ? start : colorAt}` } : {}),
+    ...(index === columnCount - 1 ? { borderRight: `2px solid ${osintComplete ? end : colorAt}` } : {}),
+  };
+}
+
+function blendHexColors(start: string, end: string, amount: number) {
+  const toChannels = (color: string) => [
+    Number.parseInt(color.slice(1, 3), 16),
+    Number.parseInt(color.slice(3, 5), 16),
+    Number.parseInt(color.slice(5, 7), 16),
+  ];
+  const startChannels = toChannels(start);
+  const endChannels = toChannels(end);
+  const channels = startChannels.map((channel, index) =>
+    Math.round(channel + ((endChannels[index] ?? channel) - channel) * amount),
+  );
+  return `#${channels.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
 }
 
 export default function AuditProspectingPage() {
@@ -882,7 +909,6 @@ export default function AuditProspectingPage() {
             ariaLabel={`Clasificación: ${client.name}`}
             onSave={(value) => saveClassification(client, value)}
             disabled={disabled('classification')}
-            dark
           />
         );
       case 'sourceName':
@@ -1143,30 +1169,16 @@ export default function AuditProspectingPage() {
               {visibleClients.map((client, rowIndex) => {
                 const classification = getClassification(client);
                 const classificationColor = CLASSIFICATION_COLORS[classification];
-                const rowColor = rowIndex % 2 === 0 ? '#ffffff' : '#f8fafc';
+                const rowColor = classificationColor ?? (rowIndex % 2 === 0 ? '#ffffff' : '#f8fafc');
                 const audited = isAudited(client);
                 const osintComplete = audited && hasOsintEvidence(client.metadata);
                 return (
-                  <tr key={client.id} className="align-middle">
+                  <tr key={client.id} className="align-middle" style={{ backgroundColor: rowColor }}>
                     {visibleColumnDefinitions.map((column, index) => (
                       <td
                         key={column.id}
                         className={`border border-slate-200 p-0 ${index === 0 ? 'sticky left-0 z-10' : ''}`}
-                        style={{
-                          backgroundColor: column.id === 'classification' && classificationColor
-                            ? classificationColor
-                            : rowColor,
-                          ...(audited && osintComplete
-                            ? {
-                              border: '2px solid transparent',
-                              backgroundImage: `linear-gradient(${column.id === 'classification' && classificationColor ? classificationColor : rowColor}, ${column.id === 'classification' && classificationColor ? classificationColor : rowColor}), linear-gradient(90deg, #22c55e, #22d3ee)`,
-                              backgroundOrigin: 'border-box',
-                              backgroundClip: 'padding-box, border-box',
-                            }
-                            : audited
-                              ? { border: '2px solid #f59e0b' }
-                              : {}),
-                        }}
+                        style={audited ? getAuditBorderStyle(index, visibleColumnDefinitions.length, osintComplete) : undefined}
                       >
                         {renderField(client, column.id)}
                       </td>
@@ -1181,27 +1193,28 @@ export default function AuditProspectingPage() {
           {visibleClients.map((client) => {
             const classification = getClassification(client);
             const classificationColor = CLASSIFICATION_COLORS[classification];
+            const rowColor = classificationColor ?? '#ffffff';
             const audited = isAudited(client);
             const osintComplete = audited && hasOsintEvidence(client.metadata);
             return (
               <article
                 key={client.id}
-                className="rounded-xl border border-slate-300 bg-white p-2 text-slate-900"
+                className="rounded-xl border border-slate-300 p-2 text-slate-900"
                 style={osintComplete
                   ? {
                     border: '2px solid transparent',
-                    backgroundImage: 'linear-gradient(#ffffff, #ffffff), linear-gradient(90deg, #22c55e, #22d3ee)',
+                    backgroundColor: rowColor,
+                    backgroundImage: `linear-gradient(${rowColor}, ${rowColor}), linear-gradient(90deg, #38bdf8, #84cc16)`,
                     backgroundOrigin: 'border-box',
                     backgroundClip: 'padding-box, border-box',
                   }
-                  : audited ? { border: '2px solid #f59e0b' } : undefined}
+                  : { backgroundColor: rowColor, ...(audited ? { border: '2px solid #22c55e' } : {}) }}
               >
                 <div className="grid grid-cols-2 gap-x-2 gap-y-1">
                   {DEFAULT_COLUMNS.map((column) => (
                     <div
                       key={column}
                       className={column === 'name' || column === 'nextAction' ? 'col-span-2 min-w-0' : 'min-w-0'}
-                      style={column === 'classification' && classificationColor ? { backgroundColor: classificationColor } : undefined}
                     >
                       <div className={`px-2 pt-1 text-[10px] font-semibold uppercase tracking-wide ${column === 'classification' ? 'text-white' : 'text-slate-600'}`}>
                         {COLUMN_GROUPS.flatMap((group) => group.columns).find((item) => item.id === column)?.label}
@@ -1225,7 +1238,6 @@ export default function AuditProspectingPage() {
                               <div
                                 key={column.id}
                                 className="min-w-0"
-                                style={column.id === 'classification' && classificationColor ? { backgroundColor: classificationColor } : undefined}
                               >
                                 <div className={`px-2 pt-1 text-[10px] font-medium ${column.id === 'classification' ? 'text-white' : 'text-slate-600'}`}>{column.label}</div>
                                 {renderField(client, column.id)}
@@ -1242,7 +1254,7 @@ export default function AuditProspectingPage() {
           })}
         </div>
         <p className="mt-2 text-xs text-surface-300">
-          Target amarillo oscuro · Alternative azul · Reference verde · Sin clasificar gris. Borde ámbar: auditado · Borde verde/celeste: auditado + OSINT. Editá y salí de la celda para guardar; los desplegables guardan al seleccionarlos.
+          Target amarillo · Alternative azul · Reference verde · Sin clasificar blanco. Borde verde: auditado · Borde degradado celeste/lima: auditado + OSINT. Editá y salí de la celda para guardar; los desplegables guardan al seleccionarlos.
         </p>
       </main>
     </div>

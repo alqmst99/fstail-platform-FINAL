@@ -140,3 +140,44 @@ export function mergeSections(
 
   return merged;
 }
+
+const PACKAGE_ONLY_SECTION_LABELS: Record<string, string> = {
+  builtwith: 'BuiltWith — Stack y tecnologías',
+  whois: 'Whois — Dominio',
+  ssl: 'SSL Checker — Seguridad básica',
+  technicalSeo: 'SEO técnico autorizado',
+  accessibility: 'WAVE — Accesibilidad',
+  uxConversion: 'Revisión manual — UX y conversión',
+};
+
+export function isPackageConfigurationOnly(
+  existing: ScoredSection[],
+  updates: Partial<ScoredSection>[],
+): boolean {
+  const existingByKey = new Map(existing.map((section) => [section.key, section]));
+  const updatedKeys = new Set(updates.map((section) => section.key));
+
+  if (existing.some((section) => !updatedKeys.has(section.key))) return false;
+
+  return updates.every((update) => {
+    if (!update.key) return false;
+    const section = existingByKey.get(update.key);
+
+    if (!section) {
+      return PACKAGE_ONLY_SECTION_LABELS[update.key] === update.label
+        && update.enabled === true
+        && update.completed === false
+        && update.score === null
+        && update.observations === ''
+        && Array.isArray(update.evidenceUrls)
+        && update.evidenceUrls.length === 0;
+    }
+
+    return (update.label === undefined || update.label === section.label)
+      && (update.completed === undefined || update.completed === (section.completed === true))
+      && (update.score === undefined || update.score === (section.score ?? null))
+      && (update.observations === undefined || update.observations === (section.observations ?? ''))
+      && (update.evidenceUrls === undefined
+        || JSON.stringify(update.evidenceUrls) === JSON.stringify(section.evidenceUrls ?? []));
+  });
+}

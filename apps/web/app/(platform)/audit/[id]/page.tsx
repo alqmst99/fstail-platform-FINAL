@@ -30,20 +30,20 @@ export default async function AuditDetailPage({ params }: { params: { id: string
     <div className="flex h-full flex-col">
 
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-surface-700 px-6 py-4">
-        <div className="flex items-center gap-3">
-          <Link href="/audit" className="text-sm text-surface-300 hover:text-surface-100">
+      <div className="flex flex-col gap-3 border-b border-surface-700 px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
+          <Link href="/audit" className="shrink-0 text-sm text-surface-300 hover:text-surface-100">
             ← Auditorías
           </Link>
           <span className="text-surface-400">/</span>
-          <h1 className="text-lg font-semibold text-surface-50">{audit.title}</h1>
+          <h1 className="min-w-0 flex-1 break-words text-base font-semibold text-surface-50 sm:text-lg">{audit.title}</h1>
           <StatusBadge status={audit.status} />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="min-w-0">
           {audit.client && (
             <Link
               href={`/crm/clients/${audit.client.id}`}
-              className="text-xs text-surface-300 hover:text-gold-300"
+              className="block truncate text-xs text-surface-300 hover:text-gold-300"
             >
               {audit.client.name}
             </Link>

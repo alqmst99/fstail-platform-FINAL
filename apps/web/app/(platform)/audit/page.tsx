@@ -76,14 +76,14 @@ export default function AuditPage() {
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-surface-700 px-5 py-5 sm:px-8">
-        <div>
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="flex flex-col items-start justify-between gap-4 border-b border-surface-700 px-4 py-4 sm:flex-row sm:items-end sm:px-8 sm:py-5">
+        <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold-300">Auditorías · información pública</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-surface-50">Auditorías web</h1>
           <p className="mt-1 text-sm text-surface-300">{stats ? `${stats.total} registros · ${stats.done} completadas${stats.avgScore !== null ? ` · promedio ${Math.round(stats.avgScore * 10)}/100` : ''}` : 'Revisiones documentadas de presencia web'}</p>
         </div>
-        <Link href="/audit/new" className="inline-flex min-h-10 items-center rounded-lg bg-gold-500 px-4 text-sm font-semibold text-surface-950 hover:bg-gold-400">+ Nueva auditoría</Link>
+        <Link href="/audit/new" className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-gold-500 px-4 text-sm font-semibold text-surface-950 hover:bg-gold-400 sm:w-auto">+ Nueva auditoría</Link>
       </header>
       <AuditTabs active="audits" />
       <section aria-label="Filtros de auditorías" className="border-b border-surface-700 bg-surface-900/70 px-5 py-4 sm:px-8">
@@ -93,14 +93,14 @@ export default function AuditPage() {
           <select value={state} onChange={(event) => { setState(event.target.value); setCity(''); }} className={CONTROL}><option value="">Todos los estados / provincias</option>{facets.states.map((value) => <option key={value} value={value}>{value}</option>)}</select>
           <select value={city} onChange={(event) => setCity(event.target.value)} className={CONTROL}><option value="">Todas las ciudades</option>{facets.cities.map((value) => <option key={value} value={value}>{value}</option>)}</select>
         </div>
-        <div className="mt-3 flex items-center gap-3 text-xs text-surface-300">
-          <select value={status} onChange={(event) => setStatus(event.target.value)} className={`${CONTROL} min-h-9 py-1.5`}><option value="">Todos los estados</option>{STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-          <span>{total} resultado{total === 1 ? '' : 's'}</span>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-surface-300 sm:gap-3">
+          <select value={status} onChange={(event) => setStatus(event.target.value)} className={`${CONTROL} min-h-9 w-full py-1.5 sm:w-auto`}><option value="">Todos los estados</option>{STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+          <span className="px-1">{total} resultado{total === 1 ? '' : 's'}</span>
           {hasFilters && <button type="button" onClick={clearFilters} className="font-medium text-gold-300 hover:text-gold-200">Limpiar filtros</button>}
         </div>
       </section>
 
-      <main className="flex-1 overflow-auto p-5 sm:p-8">
+      <main className="min-h-0 flex-1 overflow-auto p-4 sm:p-6 lg:p-8">
         {error && <p role="alert" className="mb-4 rounded-lg border border-red-400/40 bg-red-950/50 px-4 py-3 text-sm text-red-200">{error}</p>}
         {loading && <p className="text-sm text-surface-300">Cargando auditorías…</p>}
         {!loading && !error && audits.length === 0 && (
@@ -114,19 +114,19 @@ export default function AuditPage() {
           {audits.map((audit) => (
             <Link key={audit.id} href={`/audit/${audit.id}`} className="group rounded-xl border border-surface-700 bg-surface-900/80 p-4 transition hover:-translate-y-0.5 hover:border-gold-500/50 hover:bg-surface-800">
               <div className="flex items-start justify-between gap-3">
-                <h2 className="font-semibold text-surface-50 group-hover:text-gold-200">{audit.title}</h2>
+                <h2 className="min-w-0 break-words font-semibold text-surface-50 group-hover:text-gold-200">{audit.title}</h2>
                 <span className="shrink-0 rounded-full border border-surface-600 bg-surface-800 px-2.5 py-1 text-xs text-surface-100">{STATUSES.find(([value]) => value === audit.status)?.[1] ?? audit.status}</span>
               </div>
               <p className="mt-3 text-sm text-surface-200">{audit.client?.name ?? 'Sin cliente vinculado'}</p>
               <p className="mt-1 text-xs text-surface-300">{[audit.client?.city, audit.client?.state, audit.client?.country].filter(Boolean).join(', ') || 'Ubicación sin registrar'}</p>
-              <div className="mt-4 flex justify-between border-t border-surface-700 pt-3 text-xs text-surface-300">
-                <span>{audit.project?.title ?? 'Sin proyecto'}</span>
-                <span className="font-semibold text-gold-200">{audit.finalScore === null ? 'Sin score' : `${Math.round(audit.finalScore * 10)}/100`}</span>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-surface-700 pt-3 text-xs text-surface-300">
+                <span className="min-w-0 break-words">{audit.project?.title ?? 'Sin proyecto'}</span>
+                <span className="shrink-0 rounded-full bg-gold-500/10 px-2.5 py-1 font-semibold text-gold-200">{audit.finalScore === null ? 'Sin puntaje' : `${Math.round(audit.finalScore * 10)}/100`}</span>
               </div>
             </Link>
           ))}
         </div>
-        {totalPages > 1 && <nav aria-label="Paginación" className="mt-6 flex items-center justify-between rounded-xl border border-surface-700 bg-surface-900/70 px-4 py-3 text-sm text-surface-200"><span>Página {page} de {totalPages}</span><div className="flex gap-2"><button disabled={page === 1} onClick={() => setPage((current) => current - 1)} className="rounded-lg border border-surface-600 px-3 py-1.5 disabled:opacity-40">Anterior</button><button disabled={page === totalPages} onClick={() => setPage((current) => current + 1)} className="rounded-lg border border-surface-600 px-3 py-1.5 disabled:opacity-40">Siguiente</button></div></nav>}
+        {totalPages > 1 && <nav aria-label="Paginación" className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-surface-700 bg-surface-900/70 px-3 py-3 text-sm text-surface-200 sm:px-4"><span>Página {page} de {totalPages}</span><div className="flex w-full gap-2 sm:w-auto"><button disabled={page === 1} onClick={() => setPage((current) => current - 1)} className="min-h-10 flex-1 rounded-lg border border-surface-600 px-3 py-1.5 disabled:opacity-40 sm:flex-none">Anterior</button><button disabled={page === totalPages} onClick={() => setPage((current) => current + 1)} className="min-h-10 flex-1 rounded-lg border border-surface-600 px-3 py-1.5 disabled:opacity-40 sm:flex-none">Siguiente</button></div></nav>}
       </main>
     </div>
   );

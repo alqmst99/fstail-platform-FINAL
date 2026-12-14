@@ -4,6 +4,7 @@ import {
   mergeSections,
   scoreToGrade,
   gradeLabel,
+  isPackageConfigurationOnly,
 } from '../audit.scoring';
 
 describe('calculateScore', () => {
@@ -156,5 +157,50 @@ describe('mergeSections', () => {
       { key: 'nonexistent', score: 5 },
     ]);
     expect(result).toHaveLength(3);
+  });
+});
+
+describe('isPackageConfigurationOnly', () => {
+  const sections = [
+    { key: 'performance', label: 'Performance', enabled: true, completed: true, score: 8, observations: 'Measured', evidenceUrls: ['https://example.com/evidence'] },
+  ];
+
+  it('accepts package enablement changes and a new blank package section', () => {
+    expect(isPackageConfigurationOnly(sections, [
+      { ...sections[0], enabled: false },
+      {
+        key: 'builtwith',
+        label: 'BuiltWith — Stack y tecnologías',
+        enabled: true,
+        completed: false,
+        score: null,
+        observations: '',
+        evidenceUrls: [],
+      },
+    ])).toBe(true);
+  });
+
+  it('rejects changes to completed findings or scores', () => {
+    expect(isPackageConfigurationOnly(sections, [
+      { ...sections[0], score: 10 },
+    ])).toBe(false);
+    expect(isPackageConfigurationOnly(sections, [
+      { ...sections[0], observations: 'Changed' },
+    ])).toBe(false);
+  });
+
+  it('rejects new sections outside the package configuration set', () => {
+    expect(isPackageConfigurationOnly(sections, [
+      ...sections,
+      {
+        key: 'custom_new',
+        label: 'Custom section',
+        enabled: true,
+        completed: false,
+        score: null,
+        observations: '',
+        evidenceUrls: [],
+      },
+    ])).toBe(false);
   });
 });

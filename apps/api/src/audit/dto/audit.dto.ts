@@ -83,6 +83,17 @@ export class AuditGeneralInfoDto {
   @IsUrl()
   websiteUrl?: string;
 
+  @ApiPropertyOptional({ enum: ['true', 'false'] })
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  digitalPresenceUnavailable?: string;
+
+  @ApiPropertyOptional({ description: 'Public business social profile URLs, one per line' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(10000)
+  socialLinks?: string;
+
   @ApiPropertyOptional({ example: 'E-commerce, B2C' })
   @IsOptional()
   @IsString()
@@ -158,6 +169,13 @@ export class UpdateAuditSectionsDto {
   @IsInt()
   @Min(1)
   version!: number;
+
+  @ApiPropertyOptional({
+    description: 'Allows only package section enablement changes on completed audits',
+  })
+  @IsOptional()
+  @IsBoolean()
+  configurationOnly?: boolean;
 }
 
 // ── Update metadata ───────────────────────────────────────────────────

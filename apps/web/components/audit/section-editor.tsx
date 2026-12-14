@@ -22,6 +22,7 @@ const SECTION_GUIDANCE: Record<string, { purpose: string; steps: string[]; resou
   mobileResponsive: {
     purpose: 'Revisá manualmente cómo se adapta la presencia digital pública a móvil, tablet y escritorio.',
     steps: ['Probá navegación, texto, botones y contenido sin iniciar sesión.', 'Registrá recortes, elementos difíciles de tocar o jerarquía confusa.', 'Adjuntá una captura pública sin datos de consumidores.'],
+    resources: [{ label: 'Chrome DevTools · modo dispositivo', url: 'https://developer.chrome.com/docs/devtools/device-mode/', note: 'Simulación visual manual de páginas públicas.' }],
   },
   performance: {
     purpose: 'Documentá el rendimiento que informa PageSpeed Insights para una URL pública.',
@@ -39,6 +40,7 @@ const SECTION_GUIDANCE: Record<string, { purpose: string; steps: string[]; resou
   contactConversion: {
     purpose: 'Revisá si un cliente puede solicitar un turno, reserva o consulta desde la página pública.',
     steps: ['Identificá formularios, agenda, cotizador y datos de contacto visibles.', 'Verificá que click-to-call o WhatsApp estén claramente publicados.', 'No envíes información personal ni completes formularios sin autorización.'],
+    resources: [{ label: 'Google Maps · perfil comercial público', url: 'https://maps.google.com/', note: 'Contrasta manualmente los canales de contacto que el propio negocio publica.' }],
   },
   businessProfile: {
     purpose: 'Compara la información pública del perfil comercial con la que publica el propio negocio.',
@@ -64,6 +66,7 @@ const SECTION_GUIDANCE: Record<string, { purpose: string; steps: string[]; resou
   pageIntegrity: {
     purpose: 'Revisión limitada a enlaces visibles seleccionados y vigencia aparente del contenido.',
     steps: ['Probá manualmente enlaces principales (contacto, agenda y servicios).', 'Anotá el destino que falla y una captura/URL pública.', 'Observá año de copyright o contenido desactualizado sin rastrear todo el dominio.'],
+    resources: [{ label: 'Nu Html Checker · validar una página', url: 'https://validator.w3.org/nu/', note: 'Consulta individual; no uses rastreo recursivo.' }],
   },
   analyticsVisible: {
     purpose: 'Registra si la página HTML pública muestra identificadores de analítica o píxeles.',
@@ -250,23 +253,39 @@ export function SectionEditor({ audit, auditPackageId, onSave }: SectionEditorPr
   return (
     <div className="space-y-4">
 
-      {/* Progress bar */}
-      <div className="flex items-center gap-3">
-        <div className="h-1.5 flex-1 rounded-full bg-surface-700">
+      {/* Progress summary */}
+      <div className="rounded-xl border border-surface-700 bg-gradient-to-br from-surface-900 to-surface-950 p-4 shadow-sm sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-surface-300">Progreso de revisión</p>
+            <p className="mt-1 text-sm text-surface-100">
+              <span className="font-semibold tabular-nums">{completedCount}/{activeSections.length}</span> herramientas completadas
+            </p>
+          </div>
+          <span className="rounded-full border border-gold-500/30 bg-gold-500/10 px-3 py-1 text-xs font-medium text-gold-200">
+            {activeProgress} puntuadas
+          </span>
+        </div>
+        <div
+          className="mt-4 h-2.5 overflow-hidden rounded-full bg-surface-700"
+          role="progressbar"
+          aria-label="Herramientas completadas"
+          aria-valuemin={0}
+          aria-valuemax={Math.max(activeSections.length, 1)}
+          aria-valuenow={completedCount}
+        >
           <div
-            className="h-1.5 rounded-full bg-gold-500 transition-all duration-300"
+            className="h-full rounded-full bg-gradient-to-r from-gold-500 to-amber-300 transition-[width] duration-300"
             style={{ width: `${progressPct}%` }}
           />
         </div>
-        <span className="text-sm text-surface-200 tabular-nums">
-          {completedCount}/{activeSections.length} herramientas completadas · {activeProgress} puntuadas
-        </span>
-        {saving && <span className="text-sm text-surface-300">Guardando…</span>}
-        {lastSaved && !saving && (
-          <span className="text-sm text-surface-300">
-            Guardado {lastSaved.toLocaleTimeString()}
-          </span>
-        )}
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-surface-300">
+          <span>{Math.round(progressPct)}% completado</span>
+          {saving && <span role="status">Guardando…</span>}
+          {lastSaved && !saving && (
+            <span role="status">Guardado {lastSaved.toLocaleTimeString()}</span>
+          )}
+        </div>
       </div>
 
       {error && (
@@ -305,7 +324,7 @@ export function SectionEditor({ audit, auditPackageId, onSave }: SectionEditorPr
 
       {/* Save button */}
       {!isDone && (
-        <div className="flex items-center gap-3 pt-2">
+        <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:items-center sm:gap-3">
           <button
             onClick={() => save()}
             disabled={saving}
@@ -348,15 +367,15 @@ function SectionCard({ section, guidance, disabled, onChange, onChangeAndSave, o
     <div className={`rounded-lg border bg-surface-800 p-4 transition ${!enabled ? 'border-surface-800 opacity-60' : scored ? 'border-surface-600' : 'border-surface-700'}`}>
 
       {/* Section header */}
-      <div className="mb-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
+      <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {section.key.startsWith('custom_') ? (
             <input
               value={section.label}
               disabled={disabled}
               onChange={(e) => onChange('label', e.target.value)}
               onBlur={onBlur}
-              className="rounded border border-surface-700 bg-surface-900 px-2 py-1 text-sm font-semibold text-surface-100"
+              className="min-w-0 max-w-full rounded border border-surface-700 bg-surface-900 px-2 py-1 text-sm font-semibold text-surface-100"
               placeholder="Nombre de la sección"
             />
           ) : (
@@ -368,23 +387,25 @@ function SectionCard({ section, guidance, disabled, onChange, onChangeAndSave, o
             </span>
           )}
         </div>
-        <label className="flex items-center gap-2 text-sm text-surface-200">
-          <span>{enabled ? 'Tiene esta sección' : 'No tiene esta sección'}</span>
-          <input
-            type="checkbox"
-            checked={enabled}
-            disabled={disabled}
-            onChange={(e) => {
-              onChangeAndSave('enabled', e.target.checked);
-            }}
-            className="accent-gold-500"
-          />
-        </label>
-        {scored && (
-          <span className="text-lg font-bold tabular-nums" style={{ color: scoreColor }}>
-            {section.score}/10
-          </span>
-        )}
+        <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
+          <label className="flex min-h-9 items-center gap-2 text-xs text-surface-200 sm:text-sm">
+            <input
+              type="checkbox"
+              checked={enabled}
+              disabled={disabled}
+              onChange={(e) => {
+                onChangeAndSave('enabled', e.target.checked);
+              }}
+              className="h-4 w-4 accent-gold-500"
+            />
+            <span>{enabled ? 'Incluir sección' : 'Excluir sección'}</span>
+          </label>
+          {scored && (
+            <span className="rounded-lg border border-surface-600 bg-surface-900 px-2.5 py-1 text-sm font-bold tabular-nums sm:text-lg" style={{ color: scoreColor }}>
+              {section.score}/10
+            </span>
+          )}
+        </div>
       </div>
 
       {guidance && (
@@ -430,7 +451,7 @@ function SectionCard({ section, guidance, disabled, onChange, onChangeAndSave, o
 
       {/* Score slider */}
       <div className="mb-3">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           <span className="w-4 text-sm text-surface-300 text-right">0</span>
           <input
             type="range"
@@ -442,7 +463,7 @@ function SectionCard({ section, guidance, disabled, onChange, onChangeAndSave, o
             onChange={(e) => onChange('score', Number(e.target.value))}
             onMouseUp={onBlur}
             onTouchEnd={onBlur}
-            className="flex-1 accent-gold-500 disabled:opacity-40"
+            className="min-w-0 flex-1 accent-gold-500 disabled:opacity-40"
           />
           <span className="w-4 text-sm text-surface-300">10</span>
           <button
@@ -458,9 +479,9 @@ function SectionCard({ section, guidance, disabled, onChange, onChangeAndSave, o
           </button>
         </div>
         {/* Tick marks */}
-        <div className="mt-1 flex justify-between px-6">
+        <div className="mt-1 grid grid-cols-11 text-center">
           {[0,1,2,3,4,5,6,7,8,9,10].map((n) => (
-            <span key={n} className="text-[11px] text-surface-300">{n}</span>
+            <span key={n} className="text-[10px] tabular-nums text-surface-300 sm:text-[11px]">{n}</span>
           ))}
         </div>
       </div>

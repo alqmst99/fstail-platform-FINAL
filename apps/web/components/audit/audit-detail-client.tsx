@@ -38,6 +38,11 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
   const [packageNotice, setPackageNotice] = useState('');
   const [savingPackage, setSavingPackage] = useState(false);
   const [auditPackageId, setAuditPackageId] = useState(initialAudit.generalInfo.auditPackageId ?? '');
+  const [websiteUnavailable, setWebsiteUnavailable] = useState(
+    initialAudit.generalInfo.digitalPresenceUnavailable === 'true',
+  );
+  const [websiteUrl, setWebsiteUrl] = useState(initialAudit.generalInfo.websiteUrl ?? '');
+  const [socialLinks, setSocialLinks] = useState(initialAudit.generalInfo.socialLinks ?? '');
   const [auditChecklistDraft, setAuditChecklistDraft] = useState<Record<string, string>>(initialChecklist.values);
   const [auditChecklistError, setAuditChecklistError] = useState(initialChecklist.error ?? '');
   const router = useRouter();
@@ -61,11 +66,12 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
     const auditPackage = getAuditPackage(info.auditPackageId);
     const checklist = parseAuditChecklist(info.auditChecklistJson);
     const rows = [
-      ['Auditoría', 'Cliente', 'Sitio web', 'Industria', 'Objetivo', 'Contexto', 'Disclaimer', 'Herramienta', 'Completada', 'Puntaje sobre 10', 'Hallazgos y recomendaciones', 'Evidencias'],
+      ['Auditoría', 'Cliente', 'Sitio web', 'Redes sociales públicas', 'Industria', 'Objetivo', 'Contexto', 'Disclaimer', 'Herramienta', 'Completada', 'Puntaje sobre 10', 'Hallazgos y recomendaciones', 'Evidencias'],
       ...audit.sections.filter((section) => section.enabled !== false).map((section) => [
         audit.title,
         audit.client?.name ?? '',
-        info.websiteUrl ?? '',
+        info.digitalPresenceUnavailable === 'true' ? 'No tiene página web' : info.websiteUrl ?? '',
+        info.socialLinks ?? '',
         info.industry ?? '',
         info.objective ?? '',
         info.context ?? '',
@@ -82,7 +88,8 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
         return [[
           audit.title,
           audit.client?.name ?? '',
-          info.websiteUrl ?? '',
+          info.digitalPresenceUnavailable === 'true' ? 'No tiene página web' : info.websiteUrl ?? '',
+          info.socialLinks ?? '',
           info.industry ?? '',
           info.objective ?? '',
           info.context ?? '',
@@ -195,17 +202,14 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
 
   async function saveAuditPackage(event: FormEvent) {
     event.preventDefault();
-    if (auditChecklistError) {
+    const packageChanged = auditPackageId !== (audit.generalInfo.auditPackageId ?? '');
+    if (auditChecklistError && !packageChanged) {
       setPackageError(auditChecklistError);
       return;
     }
     setPackageError('');
     setPackageNotice('');
     const packageForSave = getAuditPackage(auditPackageId);
-    if (isDone && auditPackageId !== (audit.generalInfo.auditPackageId ?? '')) {
-      setPackageError('Reabrí la auditoría antes de cambiar el tipo para actualizar el checklist asociado.');
-      return;
-    }
     if (
       packageForSave?.authorizationRequired &&
       (auditChecklistDraft.authorizationConfirmed !== 'true' || !auditChecklistDraft.authorizedScope?.trim())
@@ -214,15 +218,24 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
       return;
     }
     setSavingPackage(true);
-    const previousChecklist = parseAuditChecklist(audit.generalInfo.auditChecklistJson);
+    let updatedSectionConfiguration = false;
     const updatedGeneralInfo: Record<string, string> = {
       ...audit.generalInfo,
-      auditChecklistJson: JSON.stringify({
-        ...previousChecklist.values,
-        ...(packageForSave ? selectAuditChecklistFields(packageForSave, auditChecklistDraft) : {}),
-      }),
+      auditChecklistJson: JSON.stringify(
+        packageForSave ? selectAuditChecklistFields(packageForSave, auditChecklistDraft) : {},
+      ),
       disclaimer: PUBLIC_AUDIT_DISCLAIMER,
     };
+    if (websiteUnavailable) {
+      updatedGeneralInfo.digitalPresenceUnavailable = 'true';
+      delete updatedGeneralInfo.websiteUrl;
+    } else {
+      delete updatedGeneralInfo.digitalPresenceUnavailable;
+      if (websiteUrl.trim()) updatedGeneralInfo.websiteUrl = websiteUrl.trim();
+      else delete updatedGeneralInfo.websiteUrl;
+    }
+    if (socialLinks.trim()) updatedGeneralInfo.socialLinks = socialLinks.trim();
+    else delete updatedGeneralInfo.socialLinks;
     if (auditPackageId) updatedGeneralInfo.auditPackageId = auditPackageId;
     else delete updatedGeneralInfo.auditPackageId;
     const generalInfo = Object.fromEntries(
@@ -232,19 +245,32 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
     try {
       await auditApi.update(audit.id, { generalInfo });
       let updated = await auditApi.get(audit.id);
-      if (!isDone && packageForSave && packageForSave.id !== audit.generalInfo.auditPackageId) {
+      if (packageForSave && packageForSave.id !== audit.generalInfo.auditPackageId) {
         const configuredSections = configureAuditSections(updated.sections, packageForSave.id);
         if (auditSectionsNeedPackageConfig(updated.sections, configuredSections)) {
-          await auditApi.updateSections(updated.id, configuredSections, updated.version);
+          updatedSectionConfiguration = true;
+          await auditApi.updateSections(
+            updated.id,
+            configuredSections,
+            updated.version,
+            isDone ? { configurationOnly: true } : {},
+          );
           updated = await auditApi.get(audit.id);
         }
       }
       setAudit(updated);
       setAuditPackageId(updated.generalInfo.auditPackageId ?? '');
+      setWebsiteUnavailable(updated.generalInfo.digitalPresenceUnavailable === 'true');
+      setWebsiteUrl(updated.generalInfo.websiteUrl ?? '');
+      setSocialLinks(updated.generalInfo.socialLinks ?? '');
       const savedChecklist = parseAuditChecklist(updated.generalInfo.auditChecklistJson);
       setAuditChecklistDraft(savedChecklist.values);
       setAuditChecklistError(savedChecklist.error ?? '');
-      setPackageNotice('Tipo y campos guardados.');
+      setPackageNotice(
+        isDone && updatedSectionConfiguration
+          ? 'Tipo y campos guardados. Las nuevas secciones quedaron pendientes de revisión; el historial no se modificó.'
+          : 'Tipo y campos guardados.',
+      );
     } catch (err: unknown) {
       setPackageError(err instanceof Error ? err.message : 'No se pudo guardar el tipo de auditoría.');
     } finally {
@@ -270,11 +296,11 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
   }
 
   return (
-    <div className="flex h-full">
+    <div className="flex min-h-full flex-col lg:flex-row">
 
       {/* Left — sections */}
-      <div className="flex-1 overflow-auto p-6">
-        <div className="mx-auto max-w-2xl space-y-6">
+      <div className="order-2 min-w-0 flex-1 overflow-auto p-4 sm:p-6 lg:order-1">
+        <div className="mx-auto max-w-3xl space-y-5 sm:space-y-6">
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -283,7 +309,7 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
                 Exportá los datos completos para compartirlos o trabajarlos en otra herramienta.
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
               <button
                 type="button"
                 onClick={exportJson}
@@ -320,13 +346,50 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
             </div>
           </details>
 
-          <form onSubmit={saveAuditPackage} className="space-y-4 rounded-xl border border-surface-700 bg-surface-900/80 p-5">
+          <form onSubmit={saveAuditPackage} className="space-y-4 rounded-xl border border-surface-700 bg-surface-900/80 p-4 sm:p-5">
+            <section className="space-y-3 rounded-lg border border-surface-700 bg-surface-950/60 p-3 sm:p-4">
+              <label className="flex items-start gap-2 text-sm font-medium text-surface-200">
+                <input
+                  type="checkbox"
+                  checked={websiteUnavailable}
+                  onChange={(event) => setWebsiteUnavailable(event.target.checked)}
+                  className="mt-1 h-4 w-4 accent-gold-500"
+                />
+                <span>No tiene página web</span>
+              </label>
+              {!websiteUnavailable && (
+                <label className="block text-sm font-medium text-surface-200">
+                  Sitio web
+                  <input
+                    type="url"
+                    value={websiteUrl}
+                    onChange={(event) => setWebsiteUrl(event.target.value)}
+                    maxLength={2048}
+                    placeholder="https://empresa.com"
+                    className={`${INPUT} mt-1.5`}
+                  />
+                </label>
+              )}
+              <label className="block text-sm font-medium text-surface-200">
+                Redes sociales públicas del negocio
+                <textarea
+                  value={socialLinks}
+                  onChange={(event) => setSocialLinks(event.target.value)}
+                  maxLength={10000}
+                  rows={3}
+                  placeholder="Una URL pública por línea (Instagram, Facebook, LinkedIn, etc.)"
+                  className={`${INPUT} mt-1.5 resize-y`}
+                />
+                <span className="mt-1 block text-xs font-normal leading-relaxed text-surface-300">
+                  Usá perfiles del negocio publicados oficialmente para elegir un canal de contacto; no agregues cuentas personales ni datos privados.
+                </span>
+              </label>
+            </section>
             <div className="flex flex-wrap items-end justify-between gap-3">
               <label className="block flex-1 text-sm font-medium text-surface-200">
                 Tipo de auditoría
                 <select
                   value={auditPackageId}
-                  disabled={isDone}
                   onChange={(event) => {
                     setAuditPackageId(event.target.value);
                     setPackageError('');
@@ -410,7 +473,7 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
                 ))}
               </>
             )}
-            <button disabled={savingPackage} className="rounded-lg bg-gold-500 px-4 py-2 text-sm font-semibold text-surface-950 hover:bg-gold-400 disabled:opacity-50">{savingPackage ? 'Guardando…' : isDone ? 'Guardar campos' : 'Guardar tipo y campos'}</button>
+            <button disabled={savingPackage} className="w-full rounded-lg bg-gold-500 px-4 py-2.5 text-sm font-semibold text-surface-950 hover:bg-gold-400 disabled:opacity-50 sm:w-auto">{savingPackage ? 'Guardando…' : isDone ? 'Guardar tipo y campos del informe' : 'Guardar tipo y campos'}</button>
             <p className="text-sm text-surface-200">{PUBLIC_AUDIT_DISCLAIMER}</p>
           </form>
 
@@ -433,7 +496,7 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
               <button
                 onClick={handleSubmit}
                 disabled={submitting || audit.scoreResult.scoredSections === 0}
-                className="rounded-md bg-gold-500 px-5 py-2 text-sm font-semibold text-surface-900 hover:bg-gold-400 disabled:opacity-50 transition"
+                className="w-full rounded-md bg-gold-500 px-5 py-2.5 text-sm font-semibold text-surface-900 hover:bg-gold-400 disabled:opacity-50 transition sm:w-auto"
               >
                 {submitting ? 'Submitting…' : 'Submit audit'}
               </button>
@@ -454,23 +517,26 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
       </div>
 
       {/* Right sidebar — live score */}
-      <aside className="w-52 flex-shrink-0 border-l border-surface-700 bg-surface-950 p-5">
-        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-surface-300">
-          Score
-        </h2>
-        <ScoreDisplay result={audit.scoreResult} size="lg" />
+      <aside className="order-1 w-full border-b border-surface-700 bg-surface-950 p-4 sm:p-5 lg:order-2 lg:w-64 lg:flex-shrink-0 lg:border-b-0 lg:border-l">
+        <div className="flex flex-col items-start gap-2 lg:block">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-surface-300 lg:mb-4">
+            Puntaje
+          </h2>
+          <ScoreDisplay result={audit.scoreResult} size="lg" />
+        </div>
 
         {/* Section breakdown */}
         {audit.sections.length > 0 && (
-          <div className="mt-6 space-y-2">
-            <p className="text-sm font-semibold uppercase tracking-wider text-surface-300">
-              Breakdown
+          <div className="mt-4 lg:mt-6">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-surface-300">
+              Desglose por sección
             </p>
-            {audit.sections
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3 lg:grid-cols-1">
+              {audit.sections
               .filter((section) => section.enabled !== false)
               .map((s) => (
-              <div key={s.key} className="flex items-center justify-between">
-                <span className="text-sm text-surface-200 truncate max-w-[100px]" title={s.label}>
+              <div key={s.key} className="flex min-w-0 items-center justify-between gap-2">
+                <span className="min-w-0 truncate text-xs text-surface-200 lg:text-sm" title={s.label}>
                   {s.label}
                 </span>
                 {s.score !== null ? (
@@ -482,6 +548,7 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
                 )}
               </div>
             ))}
+            </div>
           </div>
         )}
 
