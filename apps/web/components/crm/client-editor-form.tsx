@@ -145,6 +145,7 @@ interface ClientEditorFormProps {
 export function ClientEditorForm({ initialClient }: ClientEditorFormProps) {
   const router = useRouter();
   const metadata = initialClient?.metadata ?? {};
+  const auditCount = initialClient?._count?.audits ?? 0;
   const initialCountry = String(metadata.country ?? '');
   const initialState = String(metadata.state ?? '');
   const resolvedInitialCountry = COUNTRIES.includes(initialCountry)
@@ -724,9 +725,9 @@ export function ClientEditorForm({ initialClient }: ClientEditorFormProps) {
             </Field>
             <div className="space-y-3">
               <Toggle checked={form.audited} onChange={(checked) => set('audited', checked)} label="Sitio / producto auditado" />
-              {initialClient && initialClient._count.audits > 0 && (
+              {auditCount > 0 && (
                 <p className="text-xs text-surface-300">
-                  Tiene {initialClient._count.audits} auditoría(s) registrada(s) en la plataforma.
+                  Tiene {auditCount} auditoría(s) registrada(s) en la plataforma.
                 </p>
               )}
             </div>

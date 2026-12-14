@@ -116,6 +116,7 @@ export class ClientsService {
     const client = await this.prisma.client.findFirst({
       where: { id, workspaceId, deletedAt: null },
       include: {
+        _count: { select: { projects: true, audits: true } },
         projects: {
           where: { deletedAt: null },
           orderBy: { createdAt: 'desc' },
