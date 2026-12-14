@@ -13,7 +13,16 @@ import { PartialType, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 type ClientStatus = 'LEAD' | 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
 const CLIENT_STATUSES: ClientStatus[] = ['LEAD', 'ACTIVE', 'INACTIVE', 'ARCHIVED'];
 const PROSPECT_AUDIT_STATUSES = ['AUDITED', 'NOT_AUDITED'] as const;
-const PROSPECT_CHANNELS = ['INSTAGRAM', 'FACEBOOK', 'CELL_PHONE', 'LINKEDIN', 'EMAIL'] as const;
+const PROSPECT_CHANNELS = [
+  'INSTAGRAM',
+  'FACEBOOK',
+  'CELL_PHONE',
+  'LINKEDIN',
+  'EMAIL',
+  'WHATSAPP',
+  'MANUAL_REVIEW',
+  'NONE',
+] as const;
 const PROSPECT_STATES = [
   'REJECTED',
   'ACCEPTED',
@@ -32,6 +41,24 @@ export class CreateClientDto {
   @MinLength(2)
   @MaxLength(120)
   name!: string;
+
+  @ApiPropertyOptional({ example: 'United States' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  country?: string;
+
+  @ApiPropertyOptional({ example: 'Florida' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  state?: string;
+
+  @ApiPropertyOptional({ example: 'Sarasota' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  city?: string;
 
   @ApiPropertyOptional({ example: 'contact@acme.com' })
   @IsOptional()
@@ -124,4 +151,24 @@ export class QueryClientsDto extends PaginationDto {
   @IsOptional()
   @IsIn(CLIENT_STATUSES)
   status?: ClientStatus;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  country?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  state?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  city?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  industry?: string;
 }

@@ -18,17 +18,18 @@ import type {
   QueryAuditsDto,
 } from './dto/audit.dto';
 
-// Default tool checklist inspired by the Web Audit System workflow.
+// Manual review of public business information only; scores remain stored on the legacy 0–10 scale.
 const DEFAULT_SECTIONS = [
-  { key: 'builtwith', label: 'BuiltWith — Stack y tecnologías', weight: 10 },
-  { key: 'whois', label: 'Whois — Dominio', weight: 5 },
-  { key: 'ssl', label: 'SSL Checker — Seguridad básica', weight: 10 },
-  { key: 'securityHeaders', label: 'Security Headers — Seguridad', weight: 10 },
-  { key: 'siteCheck', label: 'Sucuri SiteCheck — Malware', weight: 10 },
-  { key: 'performance', label: 'PageSpeed Insights — Performance', weight: 15 },
-  { key: 'technicalSeo', label: 'Screaming Frog — SEO técnico', weight: 15 },
-  { key: 'accessibility', label: 'WAVE — Accesibilidad', weight: 10 },
-  { key: 'uxConversion', label: 'Revisión manual — UX y conversión', weight: 15 },
+  { key: 'mobileResponsive', label: 'Diseño adaptable y experiencia móvil', weight: 15 },
+  { key: 'performance', label: 'Rendimiento público (PageSpeed)', weight: 15 },
+  { key: 'sslPublic', label: 'Certificado SSL visible', weight: 10 },
+  { key: 'contactConversion', label: 'Formulario, reserva y contacto visible', weight: 15 },
+  { key: 'businessProfile', label: 'Google Business y reseñas públicas', weight: 10 },
+  { key: 'seoBasics', label: 'SEO on-page básico', weight: 10 },
+  { key: 'accessibilityPublic', label: 'Contraste y accesibilidad visible', weight: 10 },
+  { key: 'pageIntegrity', label: 'Enlaces visibles y vigencia del contenido', weight: 5 },
+  { key: 'analyticsVisible', label: 'Analytics visibles en HTML público', weight: 5 },
+  { key: 'stackPublic', label: 'Stack tecnológico visible', weight: 5 },
 ];
 
 @Injectable()
@@ -46,6 +47,15 @@ export class AuditService {
       ...(query.status   && { status:    query.status    }),
       ...(query.clientId && { clientId:  query.clientId  }),
       ...(query.projectId && { projectId: query.projectId }),
+      ...((query.country || query.state || query.city) && {
+        client: {
+          is: {
+            ...(query.country && { country: query.country }),
+            ...(query.state && { state: query.state }),
+            ...(query.city && { city: query.city }),
+          },
+        },
+      }),
       ...(query.search && {
         title: { contains: query.search, mode: 'insensitive' as const },
       }),
@@ -65,7 +75,9 @@ export class AuditService {
           version: true,
           createdAt: true,
           updatedAt: true,
-          client:  { select: { id: true, name: true } },
+          client:  {
+            select: { id: true, name: true, country: true, state: true, city: true },
+          },
           project: { select: { id: true, title: true } },
           createdBy: { select: { id: true, displayName: true } },
         },
@@ -131,6 +143,12 @@ export class AuditService {
       await this.assertProjectExists(dto.projectId, workspaceId);
     }
 
+    const generalInfo = {
+      ...(dto.generalInfo ?? {}),
+      disclaimer: dto.generalInfo?.disclaimer
+        ?? 'revisión de información pública, no es auditoría de seguridad',
+    };
+
     // Initialise empty sections from template
     const sections = templateSections.map((s: {key:string;label:string;weight:number}) => ({
       key:          s.key,
@@ -150,7 +168,7 @@ export class AuditService {
         clientId:    dto.clientId,
         projectId:   dto.projectId,
         templateId,
-        generalInfo: (dto.generalInfo as any) ?? {},
+        generalInfo: generalInfo as any,
         sections:    sections as any,
         status:      'DRAFT' as AuditStatus,
         createdById: userId,
@@ -164,17 +182,45 @@ export class AuditService {
   // ── Update metadata ───────────────────────────────────────────────
 
   async update(id: string, dto: UpdateAuditDto, workspaceId: string) {
-    await this.assertAuditExists(id, workspaceId);
+    const existing = await this.assertAuditExists(id, workspaceId);
+    if (dto.clientId) await this.assertClientExists(dto.clientId, workspaceId);
+    if (dto.projectId) await this.assertProjectExists(dto.projectId, workspaceId);
+
+    const existingInfo = existing.generalInfo !== null
+      && typeof existing.generalInfo === 'object'
+      && !Array.isArray(existing.generalInfo)
+      ? existing.generalInfo as Record<string, unknown>
+      : {};
+    const data: Record<string, unknown> = {
+      ...(dto.title !== undefined && { title: dto.title }),
+      ...(dto.status !== undefined && { status: dto.status }),
+      ...(dto.clientId !== undefined && { clientId: dto.clientId }),
+      ...(dto.projectId !== undefined && { projectId: dto.projectId }),
+      ...(dto.generalInfo !== undefined && {
+        generalInfo: {
+          ...existingInfo,
+          ...dto.generalInfo,
+          disclaimer: dto.generalInfo.disclaimer ?? existingInfo['disclaimer']
+            ?? 'revisión de información pública, no es auditoría de seguridad',
+        },
+      }),
+    };
 
     return this.prisma.audit.update({
       where: { id },
-      data: {
-        ...(dto.title       && { title:       dto.title       }),
-        ...(dto.status      && { status:      dto.status      }),
-        ...(dto.clientId    && { clientId:    dto.clientId    }),
-        ...(dto.projectId   && { projectId:   dto.projectId   }),
-        ...(dto.generalInfo && { generalInfo: dto.generalInfo as any }),
-      },
+      data: { ...data, version: { increment: 1 } } as any,
+    });
+  }
+
+  async reopen(id: string, workspaceId: string) {
+    const audit = await this.assertAuditExists(id, workspaceId);
+    if (audit.status !== 'DONE' && audit.status !== 'ARCHIVED') {
+      throw new BadRequestException('Only completed or archived audits can be reopened');
+    }
+
+    return this.prisma.audit.update({
+      where: { id },
+      data: { status: 'IN_PROGRESS', version: { increment: 1 } },
     });
   }
 

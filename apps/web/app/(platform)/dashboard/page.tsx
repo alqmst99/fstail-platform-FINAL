@@ -5,10 +5,8 @@ import Link from 'next/link';
 import { applicationsApi, dailyTasksApi } from '../../../lib/applications-api';
 import { auditApi, type AuditStats } from '../../../lib/audit-api';
 import {
-  COUNTRY_MULTIPLIERS,
   PRICE_REGIONS,
   SERVICE_PACKAGES,
-  US_STATE_MULTIPLIERS,
   formatUsd,
 } from '../../../lib/prospect-pricing';
 
@@ -470,6 +468,44 @@ No inventes proyectos ni clientes. Priorizá conversaciones, postulaciones de ca
         </div>
       </div>
 
+      <section aria-labelledby="guides-heading" className="rounded-2xl border border-surface-700 bg-surface-900 p-5 space-y-4">
+        <div>
+          <h2 id="guides-heading" className="font-semibold text-surface-100">Guías de trabajo y entregables</h2>
+          <p className="mt-1 text-sm text-surface-300">Un recorrido breve desde la investigación hasta el informe para el cliente.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <article className="rounded-xl border border-surface-700 bg-surface-950/60 p-4">
+            <h3 className="font-medium text-surface-100">1. Investigación OSINT</h3>
+            <p className="mt-2 text-sm leading-relaxed text-surface-300">Registrá datos comerciales públicos, ubicación, fuente, fecha, citas y confianza. Revisá manualmente ToS y opt-out.</p>
+            <Link href="/crm/osint" className="mt-3 inline-block text-sm font-medium text-gold-300 hover:text-gold-200">Abrir registro de fuentes →</Link>
+          </article>
+          <article className="rounded-xl border border-surface-700 bg-surface-950/60 p-4">
+            <h3 className="font-medium text-surface-100">2. Auditoría pública</h3>
+            <p className="mt-2 text-sm leading-relaxed text-surface-300">Documentá score, hallazgos verificables, evidencia, recomendaciones y el disclaimer de revisión pública.</p>
+            <Link href="/audit/new" className="mt-3 inline-block text-sm font-medium text-gold-300 hover:text-gold-200">Crear auditoría →</Link>
+            <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 border-t border-surface-700 pt-3 text-xs">
+              <a href="https://pagespeed.web.dev/" target="_blank" rel="noopener noreferrer" className="text-sky-300 underline underline-offset-2 hover:text-sky-200">PageSpeed ↗</a>
+              <a href="https://wave.webaim.org/" target="_blank" rel="noopener noreferrer" className="text-sky-300 underline underline-offset-2 hover:text-sky-200">WAVE ↗</a>
+              <a href="https://github.com/PhialsBasement/LibreCrawl" target="_blank" rel="noopener noreferrer" className="text-sky-300 underline underline-offset-2 hover:text-sky-200">LibreCrawl ↗</a>
+            </div>
+            <p className="mt-2 text-xs text-surface-400">LibreCrawl solo para sitios propios o autorizados; no rastrear prospectos ni en lote.</p>
+          </article>
+          <article className="rounded-xl border border-surface-700 bg-surface-950/60 p-4">
+            <h3 className="font-medium text-surface-100">3. Clientes y proyectos</h3>
+            <p className="mt-2 text-sm leading-relaxed text-surface-300">Mantené ubicación, estado, alcance, responsables y auditorías vinculadas al negocio.</p>
+            <div className="mt-3 flex flex-wrap gap-3 text-sm font-medium">
+              <Link href="/crm/clients" className="text-gold-300 hover:text-gold-200">Clientes →</Link>
+              <Link href="/crm/projects" className="text-gold-300 hover:text-gold-200">Proyectos →</Link>
+            </div>
+          </article>
+          <article className="rounded-xl border border-surface-700 bg-surface-950/60 p-4">
+            <h3 className="font-medium text-surface-100">4. Entrega al cliente</h3>
+            <p className="mt-2 text-sm leading-relaxed text-surface-300">Armá un informe con alcance, resumen, score, hallazgos priorizados, enlaces de evidencia y próximos pasos.</p>
+            <Link href="/reports/new" className="mt-3 inline-block text-sm font-medium text-gold-300 hover:text-gold-200">Crear informe →</Link>
+          </article>
+        </div>
+      </section>
+
       <section className="rounded-2xl bg-surface-900 border border-surface-700 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -531,8 +567,8 @@ No inventes proyectos ni clientes. Priorizá conversaciones, postulaciones de ca
 
       <section className="rounded-2xl bg-surface-900 border border-surface-700 p-5 space-y-4">
         <div>
-          <h2 className="font-semibold text-surface-100">Guía de precios por región y servicio</h2>
-          <p className="mt-1 text-xs text-surface-500">Rangos de referencia en USD; no son una cotización final.</p>
+          <h2 className="font-semibold text-surface-100">Precios de entrada por servicio</h2>
+          <p className="mt-1 text-xs text-surface-500">Rangos de referencia en USD para Florida; no son una cotización final.</p>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[620px] text-left text-sm">
@@ -540,7 +576,9 @@ No inventes proyectos ni clientes. Priorizá conversaciones, postulaciones de ca
               <tr className="border-b border-surface-700 text-xs text-surface-400">
                 <th scope="col" className="py-2 pr-4 font-medium">Servicio</th>
                 {PRICE_REGIONS.map((region) => (
-                  <th scope="col" key={region.key} className="px-3 py-2 text-right font-medium">{region.label}</th>
+                  <th scope="col" key={region.key} className="px-3 py-2 text-right font-medium">
+                    {region.key === 'usa' ? region.label : `${region.label} · validar`}
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -549,13 +587,14 @@ No inventes proyectos ni clientes. Priorizá conversaciones, postulaciones de ca
                 <tr key={servicePackage.value} className="border-b border-surface-800 last:border-0">
                   <th scope="row" className="py-3 pr-4 font-medium text-surface-200">
                     {servicePackage.label}
-                    {servicePackage.value === 'maintenance' && <span className="ml-1 text-xs text-surface-500">/ mes</span>}
+                    {servicePackage.billingPeriod === 'month' && <span className="ml-1 text-xs text-surface-500">/ mes</span>}
                   </th>
                   {PRICE_REGIONS.map((region) => {
-                    const [minimum, maximum] = servicePackage.prices[region.key];
+                    const range = servicePackage.prices[region.key];
                     return (
                       <td key={region.key} className="px-3 py-3 text-right whitespace-nowrap text-surface-300">
-                        {formatUsd(minimum)}–{formatUsd(maximum)}
+                        {range ? `${formatUsd(range[0])}–${formatUsd(range[1])}` : 'Cotizar localmente'}
+                        {servicePackage.billingPeriod === 'month' && range && <span className="ml-1 text-xs text-surface-500">/ mes</span>}
                       </td>
                     );
                   })}
@@ -564,17 +603,8 @@ No inventes proyectos ni clientes. Priorizá conversaciones, postulaciones de ca
             </tbody>
           </table>
         </div>
-        <div className="grid gap-3 border-t border-surface-800 pt-3 text-xs text-surface-500 sm:grid-cols-2">
-          <p>
-            EE. UU.: {Object.entries(US_STATE_MULTIPLIERS).map(([state, [low, high]]) =>
-              `${state} +${Math.round((low - 1) * 100)}–${Math.round((high - 1) * 100)}%`,
-            ).join(' · ')}. Los demás estados usan el rango base.
-          </p>
-          <p>
-            Ajustes LATAM: {Object.entries(COUNTRY_MULTIPLIERS).map(([country, [low, high]]) =>
-              `${country} ×${low.toFixed(2)}–${high.toFixed(2)}`,
-            ).join(' · ')}. Argentina: precio variable en USD.
-          </p>
+        <div className="border-t border-surface-800 pt-3 text-xs text-surface-500">
+          Estos precios de lanzamiento aplican a Florida. Para otros estados y países, definí el importe manualmente y validá mercado, impuestos y alcance; no extrapoles estos rangos automáticamente.
         </div>
         <Link href="/audit/new" className="inline-block text-xs text-gold-500 hover:text-gold-400">
           Crear auditoría →

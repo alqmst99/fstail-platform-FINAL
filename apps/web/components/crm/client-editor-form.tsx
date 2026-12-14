@@ -3,8 +3,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { clientsApi, type Client, type ProspectMetadata } from '../../lib/crm-api';
-import { SERVICE_PACKAGES, formatUsd, getReferenceRange } from '../../lib/prospect-pricing';
+import { clientsApi, type Client, type ProspectChannel, type ProspectMetadata } from '../../lib/crm-api';
+import { LEGACY_SERVICE_PACKAGES, SERVICE_PACKAGES, formatUsd, getReferenceRange } from '../../lib/prospect-pricing';
 
 const STATUS_OPTIONS = [
   { value: 'LEAD', label: 'Prospecto' },
@@ -80,6 +80,17 @@ const COUNTRIES = [
   'Otro país',
 ];
 
+const PROSPECT_CHANNEL_VALUES = new Set<string>([
+  'INSTAGRAM',
+  'FACEBOOK',
+  'CELL_PHONE',
+  'LINKEDIN',
+  'EMAIL',
+  'WHATSAPP',
+  'MANUAL_REVIEW',
+  'NONE',
+]);
+
 const REGIONS_BY_COUNTRY: Record<string, string[]> = {
   Argentina: ['Buenos Aires', 'Catamarca', 'Chaco', 'Chubut', 'Ciudad Autónoma de Buenos Aires', 'Córdoba', 'Corrientes', 'Entre Ríos', 'Formosa', 'Jujuy', 'La Pampa', 'La Rioja', 'Mendoza', 'Misiones', 'Neuquén', 'Río Negro', 'Salta', 'San Juan', 'San Luis', 'Santa Cruz', 'Santa Fe', 'Santiago del Estero', 'Tierra del Fuego', 'Tucumán'],
   Bolivia: ['Beni', 'Chuquisaca', 'Cochabamba', 'La Paz', 'Oruro', 'Pando', 'Potosí', 'Santa Cruz', 'Tarija'],
@@ -105,6 +116,26 @@ const REGIONS_BY_COUNTRY: Record<string, string[]> = {
 function getProductType(value: unknown) {
   const saved = String(value ?? '');
   return PRODUCT_TYPES.includes(saved) ? saved : saved ? 'Otro' : 'Sitio web';
+}
+
+function getAllowedChannel(value: unknown) {
+  const saved = String(value ?? '').trim().toLowerCase();
+  const legacy: Record<string, ProspectChannel> = {
+    instagram: 'INSTAGRAM',
+    facebook: 'FACEBOOK',
+    'cell phone': 'CELL_PHONE',
+    linkedin: 'LINKEDIN',
+    email: 'EMAIL',
+    whatsapp: 'WHATSAPP',
+    'manual review': 'MANUAL_REVIEW',
+    none: 'NONE',
+    'no permitido': 'NONE',
+  };
+  return legacy[saved] ?? 'MANUAL_REVIEW';
+}
+
+function isProspectChannel(value: string): value is ProspectChannel {
+  return PROSPECT_CHANNEL_VALUES.has(value);
 }
 
 interface ClientEditorFormProps {
@@ -155,9 +186,35 @@ export function ClientEditorForm({ initialClient }: ClientEditorFormProps) {
     estimatedPriceUsd: String(metadata.estimatedPriceUsd ?? ''),
     growthGroup: String(metadata.growthGroup ?? ''),
     consentBasis: String(metadata.consentBasis ?? ''),
+    sourceName: String(metadata.sourceName ?? ''),
+    sourceDate: String(metadata.sourceDate ?? ''),
+    retentionUntil: String(metadata.retentionUntil ?? ''),
+    legalName: String(metadata.legalName ?? ''),
+    tradeName: String(metadata.tradeName ?? ''),
+    domain: String(metadata.domain ?? ''),
+    confidenceScore: String(metadata.confidenceScore ?? ''),
+    fieldCitations: String(metadata.fieldCitations ?? ''),
+    googleBusinessUrl: String(metadata.googleBusinessUrl ?? ''),
+    reviewsScore: String(metadata.reviewsScore ?? ''),
+    reviewsCount: String(metadata.reviewsCount ?? ''),
+    professionalLicense: String(metadata.professionalLicense ?? ''),
+    recentPermits: String(metadata.recentPermits ?? ''),
+    detectedStack: String(metadata.detectedStack ?? ''),
+    pageSpeedScore: String(metadata.pageSpeedScore ?? ''),
+    sslOk: metadata.sslOk === true ? 'yes' : metadata.sslOk === false ? 'no' : '',
+    visibleLeadForm: metadata.visibleLeadForm === true ? 'yes' : metadata.visibleLeadForm === false ? 'no' : '',
+    publicWhatsApp: String(metadata.publicWhatsApp ?? ''),
+    publicDecisionMaker: String(metadata.publicDecisionMaker ?? ''),
+    decisionMakerSource: String(metadata.decisionMakerSource ?? ''),
+    businessEmailVerified: metadata.businessEmailVerified === true,
+    auditPaidOffer: String(metadata.auditPaidOffer ?? ''),
+    auditFreeCostInternalUsd: String(metadata.auditFreeCostInternalUsd ?? ''),
+    contractSigned: String(metadata.contractSigned ?? ''),
+    optOut: metadata.optOut === true,
+    optOutDate: String(metadata.optOutDate ?? ''),
     language: String(metadata.language ?? ''),
     seasonalWindow: String(metadata.seasonalWindow ?? ''),
-    allowedChannel: String(metadata.allowedChannel ?? ''),
+    allowedChannel: getAllowedChannel(metadata.allowedChannel),
     prospectState: String(metadata.prospectState ?? ''),
     nextAction: String(metadata.nextAction ?? ''),
   });
@@ -219,29 +276,60 @@ export function ClientEditorForm({ initialClient }: ClientEditorFormProps) {
       consentBasis: form.consentBasis.trim(),
       language: form.language.trim(),
       seasonalWindow: form.seasonalWindow.trim(),
-      allowedChannel: form.allowedChannel.trim(),
+      allowedChannel: form.optOut ? 'NONE' : form.allowedChannel.trim(),
       prospectState: form.prospectState.trim(),
       nextAction: form.nextAction.trim(),
+      sourceName: form.sourceName.trim(),
+      sourceDate: form.sourceDate,
+      retentionUntil: form.retentionUntil,
+      legalName: form.legalName.trim(),
+      tradeName: form.tradeName.trim(),
+      domain: form.domain.trim(),
+      confidenceScore: form.confidenceScore === '' ? null : Number(form.confidenceScore),
+      fieldCitations: form.fieldCitations.trim(),
+      googleBusinessUrl: form.googleBusinessUrl.trim(),
+      reviewsScore: form.reviewsScore === '' ? null : Number(form.reviewsScore),
+      reviewsCount: form.reviewsCount === '' ? null : Number(form.reviewsCount),
+      professionalLicense: form.professionalLicense.trim(),
+      recentPermits: form.recentPermits.trim(),
+      detectedStack: form.detectedStack.trim(),
+      pageSpeedScore: form.pageSpeedScore === '' ? null : Number(form.pageSpeedScore),
+      sslOk: form.sslOk === '' ? null : form.sslOk === 'yes',
+      visibleLeadForm: form.visibleLeadForm === '' ? null : form.visibleLeadForm === 'yes',
+      publicWhatsApp: form.publicWhatsApp.trim(),
+      publicDecisionMaker: form.publicDecisionMaker.trim(),
+      decisionMakerSource: form.decisionMakerSource.trim(),
+      businessEmailVerified: form.businessEmailVerified,
+      auditPaidOffer: form.auditPaidOffer.trim(),
+      auditFreeCostInternalUsd: form.auditFreeCostInternalUsd === '' ? null : Number(form.auditFreeCostInternalUsd),
+      contractSigned: form.contractSigned.trim(),
+      optOut: form.optOut,
+      optOutDate: form.optOutDate,
     };
 
     try {
+      const location = { country: country.trim() || null, state: region.trim() || null, city: form.city.trim() || null };
       const client = initialClient
         ? await clientsApi.update(initialClient.id, {
             name: form.name.trim(),
+            ...location,
             email: form.emailUnavailable ? null : form.email.trim() || null,
             phone: form.phone.trim() || null,
             website: form.digitalPresenceUnavailable ? null : form.website.trim() || null,
             industry: updatedMetadata.industry || null,
+            allowedChannel: form.optOut ? 'NONE' : (form.allowedChannel || null) as ProspectChannel | null,
             status: form.status,
             notes: form.notes.trim() || null,
             metadata: updatedMetadata,
           })
         : await clientsApi.create({
             name: form.name.trim(),
+            ...location,
             email: form.emailUnavailable ? undefined : form.email.trim() || undefined,
             phone: form.phone.trim() || undefined,
             website: form.digitalPresenceUnavailable ? undefined : form.website.trim() || undefined,
             industry: updatedMetadata.industry || undefined,
+            allowedChannel: form.optOut ? 'NONE' : (form.allowedChannel || undefined) as ProspectChannel | undefined,
             status: form.status,
             notes: form.notes.trim() || undefined,
             metadata: updatedMetadata,
@@ -256,10 +344,10 @@ export function ClientEditorForm({ initialClient }: ClientEditorFormProps) {
   return (
     <div className="flex h-full flex-col">
       <header className="flex items-center gap-3 border-b border-surface-700 px-6 py-4">
-        <Link href="/crm/clients" className="text-sm text-surface-500 hover:text-surface-300">
+        <Link href="/crm/clients" className="text-sm text-surface-300 hover:text-surface-100">
           ← CRM
         </Link>
-        <span className="text-surface-600">/</span>
+        <span className="text-surface-400">/</span>
         <h1 className="text-lg font-semibold text-surface-50">
           {editing ? 'Editar prospecto' : 'Nuevo prospecto'}
         </h1>
@@ -429,7 +517,16 @@ export function ClientEditorForm({ initialClient }: ClientEditorFormProps) {
               <input value={form.possibleService} onChange={(event) => set('possibleService', event.target.value)} className={INPUT} placeholder="Rediseño, optimización…" />
             </Field>
             <Field label="Canal permitido">
-              <input value={form.allowedChannel} onChange={(event) => set('allowedChannel', event.target.value)} className={INPUT} placeholder="Email, teléfono, Facebook…" />
+              <select value={form.optOut ? 'NONE' : form.allowedChannel} disabled={form.optOut} onChange={(event) => {
+                if (isProspectChannel(event.target.value)) set('allowedChannel', event.target.value);
+              }} className={INPUT}>
+                <option value="MANUAL_REVIEW">Revisión manual requerida</option>
+                <option value="EMAIL">Email · validar normativa local y baja</option>
+                <option value="LINKEDIN">LinkedIn público · validar términos</option>
+                <option value="WHATSAPP">WhatsApp · solo con opt-in</option>
+                <option value="NONE">No contactar</option>
+              </select>
+              <p className="mt-1 text-xs text-surface-400">La selección no verifica la legalidad del canal. Si hay duda, dejá revisión manual.</p>
             </Field>
           </div>
 
@@ -455,17 +552,29 @@ export function ClientEditorForm({ initialClient }: ClientEditorFormProps) {
                 <select value={form.suggestedPackage} onChange={(event) => set('suggestedPackage', event.target.value)} className={INPUT}>
                   <option value="">Seleccionar paquete</option>
                   {SERVICE_PACKAGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                  {LEGACY_SERVICE_PACKAGES.some((item) => item.value === form.suggestedPackage) && (
+                    <optgroup label="Paquetes guardados (catálogo anterior)">
+                      {LEGACY_SERVICE_PACKAGES.map((item) => (
+                        <option key={item.value} value={item.value}>{item.label}</option>
+                      ))}
+                    </optgroup>
+                  )}
                 </select>
               </Field>
               <Field label="Precio estimado (USD)">
                 <input type="number" min={0} step="50" value={form.estimatedPriceUsd} onChange={(event) => set('estimatedPriceUsd', event.target.value)} className={INPUT} placeholder="Se sugiere según región y paquete" />
                 {referenceRange && (
-                  <span className="mt-1 block text-xs text-surface-500">
+                  <span className="mt-1 block text-xs text-surface-300">
                     Rango de referencia para {country}{region ? `, ${region}` : ''}: {formatUsd(referenceRange[0])}–{formatUsd(referenceRange[1])} USD. Referencia interna, no cotización.
                   </span>
                 )}
                 {form.suggestedPackage && country === 'Argentina' && (
-                  <span className="mt-1 block text-xs text-surface-500">La guía indica precio variable en USD para Argentina; definí el importe manualmente.</span>
+                  <span className="mt-1 block text-xs text-surface-300">La guía indica precio variable en USD para Argentina; definí el importe manualmente.</span>
+                )}
+                {SERVICE_PACKAGES.some((item) => item.value === form.suggestedPackage) &&
+                  country &&
+                  !referenceRange && (
+                  <span className="mt-1 block text-xs text-surface-300">El catálogo actual sólo tiene precios de lanzamiento para Florida; cotizá manualmente otros mercados.</span>
                 )}
               </Field>
             </div>
@@ -488,12 +597,114 @@ export function ClientEditorForm({ initialClient }: ClientEditorFormProps) {
             <Field label="Consentimiento o base legal de contacto">
               <input value={form.consentBasis} onChange={(event) => set('consentBasis', event.target.value)} className={INPUT} placeholder="Opt-in, referido, fuente pública lícita, opt-out…" />
             </Field>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field label="Oferta de auditoría paga">
+                <select value={form.auditPaidOffer} onChange={(event) => set('auditPaidOffer', event.target.value)} className={INPUT}>
+                  <option value="">Ninguna / sin definir</option>
+                  <option value="EXPRESS">Express</option>
+                  <option value="PRO">Pro</option>
+                  <option value="TECHNICAL">Técnica</option>
+                </select>
+              </Field>
+              <Field label="Costo interno de auditoría gratis (USD)">
+                <input type="number" min={0} step="0.01" value={form.auditFreeCostInternalUsd} onChange={(event) => set('auditFreeCostInternalUsd', event.target.value)} className={INPUT} />
+              </Field>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field label="Contrato firmado / fecha">
+                <input value={form.contractSigned} onChange={(event) => set('contractSigned', event.target.value)} className={INPUT} placeholder="No / Sí · AAAA-MM-DD" />
+              </Field>
+              <Field label="Estado de prospección">
+                <input value={form.prospectState} onChange={(event) => set('prospectState', event.target.value)} className={INPUT} placeholder="Por contactar, contactado…" />
+              </Field>
+            </div>
+          </section>
+
+          <section className="space-y-4 rounded-lg border border-surface-700 bg-surface-900/60 p-4">
+            <h2 className="text-sm font-semibold text-surface-100">Evidencia OSINT pública</h2>
+            <p className="text-xs leading-relaxed text-surface-300">
+              Solo datos comerciales visibles sin iniciar sesión. No agregues identificadores oficiales, datos financieros personales, credenciales ni datos de consumidores. La fecha de retención requiere revisión/eliminación manual; el CRM no purga registros automáticamente.
+            </p>
+            <div className="grid gap-5 sm:grid-cols-3">
+              <Field label="Razón social pública">
+                <input value={form.legalName} onChange={(event) => set('legalName', event.target.value)} className={INPUT} />
+              </Field>
+              <Field label="Nombre comercial">
+                <input value={form.tradeName} onChange={(event) => set('tradeName', event.target.value)} className={INPUT} />
+              </Field>
+              <Field label="Dominio">
+                <input value={form.domain} onChange={(event) => set('domain', event.target.value)} className={INPUT} placeholder="empresa.com" />
+              </Field>
+              <Field label="Fuente primaria">
+                <input value={form.sourceName} onChange={(event) => set('sourceName', event.target.value)} className={INPUT} placeholder="Ej. sitio oficial / registro público" />
+              </Field>
+              <Field label="Fecha de captura">
+                <input type="date" value={form.sourceDate} onChange={(event) => set('sourceDate', event.target.value)} className={INPUT} />
+              </Field>
+              <Field label="Revisar / eliminar evidencia antes de">
+                <input type="date" value={form.retentionUntil} onChange={(event) => set('retentionUntil', event.target.value)} className={INPUT} />
+              </Field>
+              <Field label="Confianza (0–100)">
+                <input type="number" min={0} max={100} value={form.confidenceScore} onChange={(event) => set('confidenceScore', event.target.value)} className={INPUT} />
+              </Field>
+            </div>
+            <Field label="Citas por campo (un campo y URL pública por línea)">
+              <textarea rows={3} value={form.fieldCitations} onChange={(event) => set('fieldCitations', event.target.value)} className={INPUT} placeholder={'Razón social: https://...\nWeb: https://...\nUbicación: https://...'} />
+            </Field>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field label="Google Business URL">
+                <input type="url" value={form.googleBusinessUrl} onChange={(event) => set('googleBusinessUrl', event.target.value)} className={INPUT} />
+              </Field>
+              <Field label="WhatsApp público del negocio">
+                <input value={form.publicWhatsApp} onChange={(event) => set('publicWhatsApp', event.target.value)} className={INPUT} placeholder="Solo si está publicado por la empresa" />
+              </Field>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-3">
+              <Field label="Score de reseñas (0–5)">
+                <input type="number" min={0} max={5} step="0.1" value={form.reviewsScore} onChange={(event) => set('reviewsScore', event.target.value)} className={INPUT} />
+              </Field>
+              <Field label="Cantidad de reseñas">
+                <input type="number" min={0} step="1" value={form.reviewsCount} onChange={(event) => set('reviewsCount', event.target.value)} className={INPUT} />
+              </Field>
+              <Field label="PageSpeed (0–100)">
+                <input type="number" min={0} max={100} value={form.pageSpeedScore} onChange={(event) => set('pageSpeedScore', event.target.value)} className={INPUT} />
+              </Field>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field label="Licencia profesional pública (si aplica)">
+                <input value={form.professionalLicense} onChange={(event) => set('professionalLicense', event.target.value)} className={INPUT} />
+              </Field>
+              <Field label="Permisos recientes publicados">
+                <input value={form.recentPermits} onChange={(event) => set('recentPermits', event.target.value)} className={INPUT} />
+              </Field>
+              <Field label="Stack visible">
+                <input value={form.detectedStack} onChange={(event) => set('detectedStack', event.target.value)} className={INPUT} />
+              </Field>
+              <Field label="Decisor nombrado públicamente por la empresa">
+                <input value={form.publicDecisionMaker} onChange={(event) => set('publicDecisionMaker', event.target.value)} className={INPUT} placeholder="Solo nombre publicado en fuente empresarial pública" />
+              </Field>
+              <Field label="URL pública del decisor">
+                <input type="url" value={form.decisionMakerSource} onChange={(event) => set('decisionMakerSource', event.target.value)} className={INPUT} />
+              </Field>
+              <Field label="SSL">
+                <select value={form.sslOk} onChange={(event) => set('sslOk', event.target.value)} className={INPUT}><option value="">Sin revisar</option><option value="yes">Válido</option><option value="no">Problema visible</option></select>
+              </Field>
+              <Field label="Formulario / reserva visible">
+                <select value={form.visibleLeadForm} onChange={(event) => set('visibleLeadForm', event.target.value)} className={INPUT}><option value="">Sin revisar</option><option value="yes">Visible</option><option value="no">No visible</option></select>
+              </Field>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field label="Email de negocio verificado">
+                <Toggle checked={form.businessEmailVerified} onChange={(checked) => set('businessEmailVerified', checked)} label="Verificado como contacto del negocio" />
+              </Field>
+              <Field label="No contactar / opt-out">
+                <Toggle checked={form.optOut} onChange={(checked) => set('optOut', checked)} label="Bloquear todo contacto comercial" />
+                {form.optOut && <input type="date" value={form.optOutDate} onChange={(event) => set('optOutDate', event.target.value)} className={`${INPUT} mt-2`} aria-label="Fecha de opt-out" />}
+              </Field>
+            </div>
           </section>
 
           <div className="grid gap-5 sm:grid-cols-2">
-            <Field label="Estado de prospección">
-              <input value={form.prospectState} onChange={(event) => set('prospectState', event.target.value)} className={INPUT} placeholder="Por contactar, contactado…" />
-            </Field>
             <Field label="Próxima acción">
               <input value={form.nextAction} onChange={(event) => set('nextAction', event.target.value)} className={INPUT} placeholder="Enviar mensaje, llamar…" />
             </Field>
@@ -508,7 +719,7 @@ export function ClientEditorForm({ initialClient }: ClientEditorFormProps) {
             <div className="space-y-3">
               <Toggle checked={form.audited} onChange={(checked) => set('audited', checked)} label="Sitio / producto auditado" />
               {initialClient && initialClient._count.audits > 0 && (
-                <p className="text-xs text-surface-500">
+                <p className="text-xs text-surface-300">
                   Tiene {initialClient._count.audits} auditoría(s) registrada(s) en la plataforma.
                 </p>
               )}

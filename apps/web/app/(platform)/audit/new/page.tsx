@@ -10,20 +10,21 @@ import { auditApi } from '../../../../lib/audit-api';
 import { parseAuditImport, type AuditImportDraft } from '../../../../lib/audit-import';
 
 const AUDIT_IMPORT_EXAMPLE = {
-  title: 'Auditoría web completa',
+  title: 'Revisión pública de presencia web',
   clientName: 'Nombre del cliente en el CRM',
   domain: 'https://cliente.com',
   date: '2026-12-04',
   tools: [
-    { name: 'BuiltWith', status: 'COMPLETADO', category: 'Stack & Tecnologías', notes: 'Pegá aquí el resultado de BuiltWith.' },
-    { name: 'Whois', status: 'COMPLETADO', category: 'Dominio', notes: 'Pegá aquí el resultado de Whois.' },
-    { name: 'SSL Checker', status: 'COMPLETADO', category: 'Seguridad básica', notes: 'Pegá aquí el resultado SSL.' },
-    { name: 'Security Headers', status: 'COMPLETADO', category: 'Seguridad', notes: 'Pegá aquí el resultado de las cabeceras.' },
-    { name: 'Sucuri SiteCheck', status: 'COMPLETADO', category: 'Seguridad / Malware', notes: 'Pegá aquí el resultado de Sucuri.' },
-    { name: 'PageSpeed Insights', status: 'COMPLETADO', category: 'Performance', notes: 'Pegá el JSON de Lighthouse en este campo.' },
-    { name: 'Screaming Frog', status: 'COMPLETADO', category: 'SEO Técnico', notes: 'Pegá aquí los hallazgos de SEO.' },
-    { name: 'WAVE', status: 'COMPLETADO', category: 'Accesibilidad', notes: 'Pegá aquí los hallazgos de accesibilidad.' },
-    { name: 'Revisión Manual', status: 'COMPLETADO', category: 'UX & Conversión', notes: 'Pegá aquí la revisión manual.' },
+    { name: 'Diseño adaptable y experiencia móvil', status: 'COMPLETADO', category: 'Experiencia pública', notes: 'Revisión manual de páginas públicas seleccionadas.' },
+    { name: 'Rendimiento público (PageSpeed)', status: 'COMPLETADO', category: 'Rendimiento', notes: 'Anotá fecha, dispositivo, score y fuente.' },
+    { name: 'Certificado SSL visible', status: 'COMPLETADO', category: 'Estado HTTPS visible', notes: 'Anotá el estado observado; no hagas pruebas intrusivas.' },
+    { name: 'Formulario, reserva y contacto visible', status: 'COMPLETADO', category: 'Conversión', notes: 'Registrá solo los elementos públicos; no envíes formularios.' },
+    { name: 'Google Business y reseñas públicas', status: 'COMPLETADO', category: 'Presencia local', notes: 'Cita la URL pública y fecha; no automatices extracción.' },
+    { name: 'SEO on-page básico', status: 'COMPLETADO', category: 'Contenido público', notes: 'Revisión manual, sin rastreo masivo.' },
+    { name: 'Contraste y accesibilidad visible', status: 'COMPLETADO', category: 'Accesibilidad', notes: 'Observaciones visibles; no certificación WCAG.' },
+    { name: 'Enlaces visibles y vigencia del contenido', status: 'COMPLETADO', category: 'Contenido público', notes: 'Prueba manual de enlaces principales seleccionados.' },
+    { name: 'Analytics visibles en HTML público', status: 'COMPLETADO', category: 'Tecnología visible', notes: 'Sin acceder a cuentas ni datos de usuarios.' },
+    { name: 'Stack tecnológico visible', status: 'COMPLETADO', category: 'Tecnología visible', notes: 'Registra solo lo visible en páginas públicas.' },
   ],
 };
 
@@ -75,6 +76,8 @@ export default function NewAuditPage() {
   useEffect(() => {
     const requestedClientId = searchParams.get('clientId');
     if (requestedClientId) setClientId(requestedClientId);
+    const requestedProjectId = searchParams.get('projectId');
+    if (requestedProjectId) setProjectId(requestedProjectId);
   }, [searchParams]);
 
   useEffect(() => {
@@ -144,6 +147,7 @@ export default function NewAuditPage() {
         Object.entries({ websiteUrl, industry, objective, context })
           .filter(([, value]) => value.trim()),
       );
+      generalInfo.disclaimer = 'revisión de información pública, no es auditoría de seguridad';
       const audit = await auditApi.create({
         title,
         clientId: clientId || undefined,
@@ -169,7 +173,7 @@ export default function NewAuditPage() {
 
       <h1 className="mb-2 text-2xl font-bold text-surface-50">Nueva auditoría web</h1>
       <p className="mb-6 text-sm text-surface-400">
-        Completá los datos del cliente y luego seguí el checklist guiado de las nueve herramientas.
+        Completá los datos y luego seguí el checklist de revisión pública manual.
       </p>
 
       <form onSubmit={createAudit} className="space-y-5">
@@ -179,8 +183,8 @@ export default function NewAuditPage() {
             <div>
               <h2 className="text-sm font-semibold text-surface-100">Importar informe de auditoría</h2>
               <p className="mt-1 max-w-2xl text-xs leading-relaxed text-surface-400">
-                Acepta JSON de auditoría o el informe .txt con bloques “HERRAMIENTA:” y resultados PageSpeed/Lighthouse.
-                Los resultados se guardan en las nueve secciones y se vinculan al cliente seleccionado.
+                Acepta JSON de auditoría o un informe .txt. Importá únicamente evidencias de páginas públicas permitidas.
+                Los resultados se vinculan al cliente seleccionado; las auditorías importadas conservan sus secciones.
               </p>
             </div>
             <button

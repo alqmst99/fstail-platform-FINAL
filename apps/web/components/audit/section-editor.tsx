@@ -5,7 +5,64 @@
 import { useState, useCallback } from 'react';
 import { auditApi, GRADE_COLORS, type AuditSection, type AuditDetail } from '../../lib/audit-api';
 
-const SECTION_GUIDANCE: Record<string, { purpose: string; steps: string[] }> = {
+interface GuidanceResource {
+  label: string;
+  url: string;
+  note?: string;
+}
+
+const SECTION_GUIDANCE: Record<string, { purpose: string; steps: string[]; resources?: GuidanceResource[] }> = {
+  mobileResponsive: {
+    purpose: 'Revisá manualmente cómo se adapta la presencia digital pública a móvil, tablet y escritorio.',
+    steps: ['Probá navegación, texto, botones y contenido sin iniciar sesión.', 'Registrá recortes, elementos difíciles de tocar o jerarquía confusa.', 'Adjuntá una captura pública sin datos de consumidores.'],
+  },
+  performance: {
+    purpose: 'Documentá el rendimiento que informa PageSpeed Insights para una URL pública.',
+    steps: ['Consultá una página pública, manualmente y sin ejecución en lote.', 'Registrá fecha, dispositivo y score mostrado.', 'Anotá las oportunidades relacionadas con carga y experiencia.'],
+    resources: [{ label: 'Abrir Google PageSpeed Insights', url: 'https://pagespeed.web.dev/' }],
+  },
+  sslPublic: {
+    purpose: 'Observá si el dominio público presenta HTTPS y un certificado vigente en el navegador.',
+    steps: ['Abrí el dominio público con HTTPS.', 'Anotá solo el estado visible del certificado y la fecha.', 'No pruebes configuraciones, puertos ni vulnerabilidades.'],
+  },
+  contactConversion: {
+    purpose: 'Revisá si un cliente puede solicitar un turno, reserva o consulta desde la página pública.',
+    steps: ['Identificá formularios, agenda, cotizador y datos de contacto visibles.', 'Verificá que click-to-call o WhatsApp estén claramente publicados.', 'No envíes información personal ni completes formularios sin autorización.'],
+  },
+  businessProfile: {
+    purpose: 'Compara la información pública del perfil comercial con la que publica el propio negocio.',
+    steps: ['Anotá la URL pública del perfil y fecha de consulta.', 'Compara nombre comercial, ubicación y web; registra reseñas y respuestas visibles.', 'Respetá términos de la plataforma; no automatices extracción de reseñas.'],
+  },
+  seoBasics: {
+    purpose: 'Revisión manual de señales SEO on-page en páginas públicas seleccionadas.',
+    steps: ['Revisá título, descripción, encabezados, enlaces y texto alternativo visibles.', 'Anotá solo ejemplos observados en la página, sin rastreo masivo.', 'Diferenciá observaciones de inferencias y agregá la URL fuente.'],
+    resources: [{
+      label: 'Abrir LibreCrawl (crawler SEO gratuito y open source)',
+      url: 'https://github.com/PhialsBasement/LibreCrawl',
+      note: 'Usalo solo en sitios propios o con autorización explícita. No rastrees prospectos ni hagas rastreos masivos.',
+    }],
+  },
+  accessibilityPublic: {
+    purpose: 'Observá contraste, legibilidad y accesibilidad visible sin afirmar certificación WCAG.',
+    steps: ['Probá zoom, foco de teclado, etiquetas y tamaño del texto en páginas seleccionadas.', 'Anotá problemas de contraste o interacción que se puedan reproducir visualmente.', 'Presentá los hallazgos como observaciones, no como certificación.'],
+    resources: [{
+      label: 'Abrir WAVE (evaluación gratuita de accesibilidad)',
+      url: 'https://wave.webaim.org/',
+      note: 'Ingresá únicamente URLs públicas; el análisis se procesa en un servicio externo.',
+    }],
+  },
+  pageIntegrity: {
+    purpose: 'Revisión limitada a enlaces visibles seleccionados y vigencia aparente del contenido.',
+    steps: ['Probá manualmente enlaces principales (contacto, agenda y servicios).', 'Anotá el destino que falla y una captura/URL pública.', 'Observá año de copyright o contenido desactualizado sin rastrear todo el dominio.'],
+  },
+  analyticsVisible: {
+    purpose: 'Registra si la página HTML pública muestra identificadores de analítica o píxeles.',
+    steps: ['Inspeccioná únicamente HTML y scripts cargados públicamente.', 'Anotá el nombre/identificador visible y la URL de referencia.', 'No intentes acceder a cuentas, dashboards ni datos de usuarios.'],
+  },
+  stackPublic: {
+    purpose: 'Anotá tecnologías que se identifican en una página pública mediante una interfaz permitida.',
+    steps: ['Usá una revisión manual o herramienta con términos revisados.', 'Registra solo tecnología y fuente; evita inferir versiones sensibles.', 'No intentes enumerar endpoints, plugins privados ni rutas protegidas.'],
+  },
   builtwith: {
     purpose: 'Mapeá CMS, frameworks, analytics, píxeles, CRM, email, CDN, hosting y tecnologías desactualizadas.',
     steps: ['Ingresá el dominio sin https:// en BuiltWith.', 'Revisá Analytics, Widgets, CDN, Frameworks y Payment.', 'Anotá tecnologías, versiones visibles y scripts redundantes.'],
@@ -15,28 +72,29 @@ const SECTION_GUIDANCE: Record<string, { purpose: string; steps: string[] }> = {
     steps: ['Consultá los datos WHOIS del dominio.', 'Registrá fechas, registrador, nameservers y datos públicos.', 'Señalá vencimientos próximos o configuraciones inconsistentes.'],
   },
   ssl: {
-    purpose: 'Comprobá el certificado TLS, su vigencia, cadena y protocolos.',
-    steps: ['Analizá el dominio con SSL Checker.', 'Guardá emisor, vencimiento, cobertura y errores de cadena.', 'Anotá versiones débiles o páginas que carguen recursos inseguros.'],
+    purpose: 'Sección heredada; limitate al estado HTTPS y certificado visible en el navegador.',
+    steps: ['Anotá si el sitio público carga por HTTPS.', 'No pruebes protocolos, puertos ni vulnerabilidades.', 'No presentes el resultado como auditoría de seguridad.'],
   },
   securityHeaders: {
-    purpose: 'Detectá cabeceras HTTP ausentes o configuradas de forma insegura.',
-    steps: ['Ejecutá el análisis de Security Headers.', 'Registrá la calificación y cada cabecera faltante.', 'Priorizá CSP, HSTS, X-Content-Type-Options y políticas de referrer.'],
+    purpose: 'Sección heredada de plantillas anteriores; no forma parte de la revisión pública actual.',
+    steps: ['No ejecutes escáneres ni hagas claims de seguridad.', 'Marcá como no aplicable en las auditorías nuevas.', 'Usá el campo de disclaimer público si estás revisando una auditoría histórica.'],
   },
   siteCheck: {
-    purpose: 'Buscá malware conocido, listas negras y problemas de seguridad visibles.',
-    steps: ['Analizá el sitio con Sucuri SiteCheck.', 'Guardá el resultado, detecciones y estado de listas negras.', 'Si hay alertas, registrá URL y evidencia para confirmar manualmente.'],
-  },
-  performance: {
-    purpose: 'Medí Core Web Vitals y rendimiento real en móvil y escritorio.',
-    steps: ['Ejecutá PageSpeed Insights para Mobile y Desktop.', 'Anotá Performance, LCP, INP, CLS y oportunidades.', 'Guardá las URLs de ambos reportes y recomendaciones prioritarias.'],
+    purpose: 'Sección heredada de plantillas anteriores; no realizar escaneo de seguridad.',
+    steps: ['No ejecutes análisis de malware, listas negras ni escaneos.', 'No afirmes que la web está segura o libre de malware.', 'No uses esta sección para prospectos nuevos.'],
   },
   technicalSeo: {
-    purpose: 'Revisá rastreabilidad, indexación y problemas técnicos SEO.',
-    steps: ['Rastreá el sitio con Screaming Frog.', 'Anotá páginas, códigos HTTP, títulos, metadescripciones, canonicals y enlaces rotos.', 'Revisá sitemap, robots.txt, redirecciones y páginas duplicadas.'],
+    purpose: 'Sección heredada; el flujo actual limita SEO a páginas públicas seleccionadas.',
+    steps: ['No ejecutes rastreos masivos ni descargas.', 'Revisá manualmente solo una página pública relevante.', 'Registrá la URL exacta y el hallazgo observable.'],
+    resources: [{
+      label: 'LibreCrawl — alternativa gratuita para sitios propios o autorizados',
+      url: 'https://github.com/PhialsBasement/LibreCrawl',
+      note: 'No usar para rastrear prospectos ni en lote; respetá robots.txt, términos y autorización.',
+    }],
   },
   accessibility: {
-    purpose: 'Detectá barreras de accesibilidad y problemas WCAG visibles.',
-    steps: ['Probá páginas clave con WAVE.', 'Registrá errores, contrastes, etiquetas y regiones sin nombre.', 'Comprobá navegación por teclado y textos alternativos de imágenes.'],
+    purpose: 'Revisión manual de accesibilidad visible; no es certificación WCAG.',
+    steps: ['Probá zoom, teclado, legibilidad y contraste en páginas seleccionadas.', 'Anotá observaciones que puedan reproducirse visualmente.', 'No afirmes conformidad normativa sin evaluación especializada.'],
   },
   uxConversion: {
     purpose: 'Evaluá claridad, confianza y fricción en los recorridos principales.',
@@ -202,7 +260,7 @@ export function SectionEditor({ audit, onSave }: SectionEditorProps) {
 
 interface SectionCardProps {
   section: AuditSection;
-  guidance?: { purpose: string; steps: string[] };
+  guidance?: { purpose: string; steps: string[]; resources?: GuidanceResource[] };
   disabled: boolean;
   onChange: (field: keyof AuditSection, value: unknown) => void;
   onChangeAndSave: (field: keyof AuditSection, value: unknown) => void;
@@ -270,6 +328,18 @@ function SectionCard({ section, guidance, disabled, onChange, onChangeAndSave, o
           <ol className="mt-2 list-inside list-decimal space-y-1">
             {guidance.steps.map((step) => <li key={step}>{step}</li>)}
           </ol>
+          {guidance.resources && (
+            <ul className="mt-3 space-y-2 border-t border-surface-700 pt-3">
+              {guidance.resources.map((resource) => (
+                <li key={resource.url}>
+                  <a href={resource.url} target="_blank" rel="noopener noreferrer" className="font-medium text-sky-300 underline underline-offset-2 hover:text-sky-200">
+                    {resource.label} ↗
+                  </a>
+                  {resource.note && <p className="mt-1 text-surface-300">{resource.note}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
         </details>
       )}
 

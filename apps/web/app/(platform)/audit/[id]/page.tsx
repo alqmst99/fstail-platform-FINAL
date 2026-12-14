@@ -32,10 +32,10 @@ export default async function AuditDetailPage({ params }: { params: { id: string
       {/* Header */}
       <div className="flex items-center justify-between border-b border-surface-700 px-6 py-4">
         <div className="flex items-center gap-3">
-          <Link href="/audit" className="text-sm text-surface-500 hover:text-surface-300">
-            ← Audits
+          <Link href="/audit" className="text-sm text-surface-300 hover:text-surface-100">
+            ← Auditorías
           </Link>
-          <span className="text-surface-600">/</span>
+          <span className="text-surface-400">/</span>
           <h1 className="text-lg font-semibold text-surface-50">{audit.title}</h1>
           <StatusBadge status={audit.status} />
         </div>
@@ -43,7 +43,7 @@ export default async function AuditDetailPage({ params }: { params: { id: string
           {audit.client && (
             <Link
               href={`/crm/clients/${audit.client.id}`}
-              className="text-xs text-surface-500 hover:text-gold-400"
+              className="text-xs text-surface-300 hover:text-gold-300"
             >
               {audit.client.name}
             </Link>

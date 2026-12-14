@@ -2,11 +2,17 @@
 // apps/web/components/audit/audit-detail-client.tsx
 // Owns the mutable audit state — score ring updates live as sections are saved.
 
-import { useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { SectionEditor } from './section-editor';
 import { ScoreDisplay } from './score-display';
 import { auditApi, type AuditDetail } from '../../lib/audit-api';
+import { clientsApi, projectsApi, type Client, type Project } from '../../lib/crm-api';
+import { useAuth } from '../../lib/use-auth';
+
+const PUBLIC_AUDIT_DISCLAIMER = 'revisión de información pública, no es auditoría de seguridad';
+const INPUT =
+  'w-full rounded-lg border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-100 placeholder:text-surface-400 outline-none focus:border-gold-500';
 
 interface AuditDetailClientProps {
   audit: AuditDetail;
@@ -16,9 +22,40 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
   const [audit, setAudit] = useState<AuditDetail>(initialAudit);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [reopening, setReopening] = useState(false);
+  const [reopenError, setReopenError] = useState('');
+  const [metadataError, setMetadataError] = useState('');
+  const [metadataNotice, setMetadataNotice] = useState('');
+  const [savingMetadata, setSavingMetadata] = useState(false);
+  const [clients, setClients] = useState<Client[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [titleDraft, setTitleDraft] = useState(initialAudit.title);
+  const [clientId, setClientId] = useState(initialAudit.client?.id ?? '');
+  const [projectId, setProjectId] = useState(initialAudit.project?.id ?? '');
+  const [generalInfoDraft, setGeneralInfoDraft] = useState<Record<string, string>>({
+    websiteUrl: initialAudit.generalInfo.websiteUrl ?? '',
+    industry: initialAudit.generalInfo.industry ?? '',
+    objective: initialAudit.generalInfo.objective ?? '',
+    context: initialAudit.generalInfo.context ?? '',
+    disclaimer: initialAudit.generalInfo.disclaimer ?? PUBLIC_AUDIT_DISCLAIMER,
+  });
   const router = useRouter();
+  const { user } = useAuth();
 
   const isDone = audit.status === 'DONE' || audit.status === 'ARCHIVED';
+  const canReopen = user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
+
+  useEffect(() => {
+    Promise.all([
+      clientsApi.list({ page: 1, pageSize: 100 }),
+      projectsApi.list({ page: 1, pageSize: 100 }),
+    ]).then(([clientResult, projectResult]) => {
+      setClients(clientResult.data);
+      setProjects(projectResult.data);
+    }).catch((err: unknown) => {
+      setMetadataError(err instanceof Error ? err.message : 'No se pudieron cargar clientes y proyectos.');
+    });
+  }, []);
 
   function exportJson() {
     downloadFile(
@@ -31,7 +68,7 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
   function exportCsv() {
     const info = audit.generalInfo ?? {};
     const rows = [
-      ['Auditoría', 'Cliente', 'Sitio web', 'Industria', 'Objetivo', 'Contexto', 'Herramienta', 'Completada', 'Puntaje', 'Hallazgos y recomendaciones', 'Evidencias'],
+      ['Auditoría', 'Cliente', 'Sitio web', 'Industria', 'Objetivo', 'Contexto', 'Disclaimer', 'Herramienta', 'Completada', 'Puntaje sobre 10', 'Hallazgos y recomendaciones', 'Evidencias'],
       ...audit.sections.map((section) => [
         audit.title,
         audit.client?.name ?? '',
@@ -39,6 +76,7 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
         info.industry ?? '',
         info.objective ?? '',
         info.context ?? '',
+        info.disclaimer ?? PUBLIC_AUDIT_DISCLAIMER,
         section.label,
         section.completed ? 'Sí' : 'No',
         section.score ?? '',
@@ -128,6 +166,61 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
     }
   }
 
+  async function saveMetadata(event: FormEvent) {
+    event.preventDefault();
+    setSavingMetadata(true);
+    setMetadataError('');
+    setMetadataNotice('');
+    const generalInfo = Object.fromEntries(
+      Object.entries({ ...generalInfoDraft, disclaimer: PUBLIC_AUDIT_DISCLAIMER })
+        .filter(([, value]) => value.trim()),
+    );
+    try {
+      await auditApi.update(audit.id, {
+        title: titleDraft.trim(),
+        clientId: clientId || null,
+        projectId: projectId || null,
+        generalInfo,
+      });
+      const updated = await auditApi.get(audit.id);
+      setAudit(updated);
+      setTitleDraft(updated.title);
+      setClientId(updated.client?.id ?? '');
+      setProjectId(updated.project?.id ?? '');
+      setGeneralInfoDraft({
+        websiteUrl: updated.generalInfo.websiteUrl ?? '',
+        industry: updated.generalInfo.industry ?? '',
+        objective: updated.generalInfo.objective ?? '',
+        context: updated.generalInfo.context ?? '',
+        disclaimer: updated.generalInfo.disclaimer ?? PUBLIC_AUDIT_DISCLAIMER,
+      });
+      setMetadataNotice('Cambios guardados.');
+      router.refresh();
+    } catch (err: unknown) {
+      setMetadataError(err instanceof Error ? err.message : 'No se pudieron guardar los datos de la auditoría.');
+    } finally {
+      setSavingMetadata(false);
+    }
+  }
+
+  async function reopenAudit() {
+    if (!confirm('¿Reabrir esta auditoría? Se habilitará la edición de secciones y quedará como En curso.')) return;
+    setReopening(true);
+    setReopenError('');
+    try {
+      await auditApi.reopen(audit.id);
+      const updated = await auditApi.get(audit.id);
+      setAudit(updated);
+      setTitleDraft(updated.title);
+      setMetadataNotice('Auditoría reabierta para editar.');
+      router.refresh();
+    } catch (err: unknown) {
+      setReopenError(err instanceof Error ? err.message : 'No se pudo reabrir la auditoría.');
+    } finally {
+      setReopening(false);
+    }
+  }
+
   return (
     <div className="flex h-full">
 
@@ -168,38 +261,47 @@ export function AuditDetailClient({ audit: initialAudit }: AuditDetailClientProp
           </div>
 
           <details className="rounded-lg border border-gold-500/30 bg-gold-500/5 px-5 py-4 text-sm text-surface-300">
-            <summary className="cursor-pointer font-semibold text-gold-400">Guía rápida para auditar en español</summary>
+            <summary className="cursor-pointer font-semibold text-gold-300">Guía de revisión pública</summary>
             <div className="mt-3 space-y-3 leading-relaxed">
-              <p><strong className="text-surface-100">1. Prepará la revisión.</strong> Abrí la URL en incógnito, anotá fecha, dispositivo, viewport y objetivo del cliente. No guardes contraseñas, tokens ni datos privados.</p>
-              <p><strong className="text-surface-100">2. Recorré el sitio.</strong> Probá Home, navegación, servicios, portfolio, contacto, formularios, footer y responsive en móvil, tablet y escritorio.</p>
-              <p><strong className="text-surface-100">3. Medí lo técnico.</strong> Usá PageSpeed/Lighthouse para performance, WAVE para accesibilidad, DevTools para consola y Network, y SecurityHeaders para headers.</p>
-              <p><strong className="text-surface-100">4. Capturá y adjuntá evidencia.</strong> Guardá la imagen como <code className="text-gold-300">cliente/AAAA-MM-DD/seccion-hallazgo.png</code>. Subila a la carpeta del cliente en Drive/Cloudinary, elegí acceso de lectura para quien tenga el enlace, copiá el link y pegalo en “Evidencias” dentro de la sección correspondiente, una URL por línea.</p>
-              <p><strong className="text-surface-100">5. Escribí el hallazgo.</strong> Indicá qué falla, cómo reproducirlo, a quién afecta, impacto y recomendación. Priorizá alta si bloquea conversión o seguridad, media si degrada la experiencia y baja si es una mejora.</p>
-              <p><strong className="text-surface-100">6. Cerrá y archivá.</strong> Revisá que cada score tenga observación y evidencia cuando corresponda. Enviá la auditoría, generá el informe y archivala cuando no tenga acciones pendientes.</p>
+              <p><strong className="text-surface-100">1. Limitá el alcance.</strong> Revisá solo páginas y datos comerciales públicos. Sin login, datos privados, scraping masivo, fuzzing, escaneo de puertos ni pruebas de seguridad.</p>
+              <p><strong className="text-surface-100">2. Observá la experiencia.</strong> Revisá responsive, contraste, formulario/reserva visible, click-to-call y enlaces principales sin enviar datos por formularios.</p>
+              <p><strong className="text-surface-100">3. Consultá fuentes permitidas.</strong> PageSpeed, perfiles públicos y señales visibles solo manualmente y respetando sus términos. Anotá fuente y fecha.</p>
+              <p><strong className="text-surface-100">4. Citá cada observación.</strong> Adjuntá URL pública específica, fecha y evidencia que no contenga datos de consumidores.</p>
+              <p><strong className="text-surface-100">5. Escribí con cuidado.</strong> Describí lo observable, evitá inferencias difamatorias y separá hallazgos de recomendaciones.</p>
+              <p><strong className="text-surface-100">6. Incluí el disclaimer.</strong> “Revisión de información pública, no es auditoría de seguridad”.</p>
             </div>
           </details>
 
-          {/* General info (read-only for now) */}
-          {audit.generalInfo && Object.keys(audit.generalInfo).length > 0 && (
-            <div className="rounded-lg border border-surface-700 bg-surface-800/50 px-5 py-4">
-              <h2 className="mb-3 text-xs font-medium uppercase tracking-wider text-surface-400">
-                General info
-              </h2>
-              <dl className="grid grid-cols-2 gap-3">
-                {Object.entries(audit.generalInfo).map(([k, v]) => (
-                  v ? (
-                    <div key={k}>
-                      <dt className="text-xs text-surface-500 capitalize">{k.replace(/([A-Z])/g, ' $1')}</dt>
-                      <dd className="whitespace-pre-wrap break-words text-sm text-surface-200">{v as string}</dd>
-                    </div>
-                  ) : null
-                ))}
-              </dl>
+          <form onSubmit={saveMetadata} className="space-y-4 rounded-xl border border-surface-700 bg-surface-900/80 p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-semibold text-surface-100">Datos de auditoría</h2>
+                <p className="mt-1 text-xs text-surface-300">Editá título, empresa, proyecto y contexto de la revisión.</p>
+              </div>
+              {isDone && canReopen && <button type="button" onClick={() => void reopenAudit()} disabled={reopening} className="rounded-lg border border-amber-400/40 px-3 py-2 text-xs font-medium text-amber-100 hover:bg-amber-500/10 disabled:opacity-50">{reopening ? 'Reabriendo…' : 'Reabrir para editar secciones'}</button>}
+              {isDone && !canReopen && <span className="text-xs text-surface-300">Solo un administrador puede reabrir las secciones.</span>}
             </div>
-          )}
+            {metadataError && <p role="alert" className="rounded-lg border border-red-400/40 bg-red-950/50 px-3 py-2 text-sm text-red-200">{metadataError}</p>}
+            {reopenError && <p role="alert" className="rounded-lg border border-red-400/40 bg-red-950/50 px-3 py-2 text-sm text-red-200">{reopenError}</p>}
+            {metadataNotice && <p role="status" className="text-sm text-emerald-300">{metadataNotice}</p>}
+            <label className="block text-xs font-medium text-surface-300">Título<input required minLength={3} maxLength={200} value={titleDraft} onChange={(event) => setTitleDraft(event.target.value)} className={`${INPUT} mt-1.5`} /></label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block text-xs font-medium text-surface-300">Cliente<select value={clientId} onChange={(event) => setClientId(event.target.value)} className={`${INPUT} mt-1.5`}><option value="">Sin cliente</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+              <label className="block text-xs font-medium text-surface-300">Proyecto<select value={projectId} onChange={(event) => setProjectId(event.target.value)} className={`${INPUT} mt-1.5`}><option value="">Sin proyecto</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block text-xs font-medium text-surface-300">Sitio web<input type="url" value={generalInfoDraft.websiteUrl} onChange={(event) => setGeneralInfoDraft((current) => ({ ...current, websiteUrl: event.target.value }))} className={`${INPUT} mt-1.5`} /></label>
+              <label className="block text-xs font-medium text-surface-300">Rubro<input value={generalInfoDraft.industry} onChange={(event) => setGeneralInfoDraft((current) => ({ ...current, industry: event.target.value }))} className={`${INPUT} mt-1.5`} /></label>
+            </div>
+            <label className="block text-xs font-medium text-surface-300">Objetivo<textarea rows={2} value={generalInfoDraft.objective} onChange={(event) => setGeneralInfoDraft((current) => ({ ...current, objective: event.target.value }))} className={`${INPUT} mt-1.5`} /></label>
+            <label className="block text-xs font-medium text-surface-300">Contexto<textarea rows={3} value={generalInfoDraft.context} onChange={(event) => setGeneralInfoDraft((current) => ({ ...current, context: event.target.value }))} className={`${INPUT} mt-1.5`} /></label>
+            <p className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">{PUBLIC_AUDIT_DISCLAIMER}</p>
+            <button disabled={savingMetadata} className="rounded-lg bg-gold-500 px-4 py-2 text-sm font-semibold text-surface-950 hover:bg-gold-400 disabled:opacity-50">{savingMetadata ? 'Guardando…' : 'Guardar datos de auditoría'}</button>
+          </form>
 
           {/* Section editor */}
           <SectionEditor
+            key={`${audit.id}-${audit.status}`}
             audit={audit}
             onSave={(updated) => setAudit(updated)}
           />

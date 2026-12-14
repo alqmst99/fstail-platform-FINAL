@@ -153,14 +153,14 @@ export default function ApplicationsPage() {
         </p>
       )}
 
-      <div className="flex gap-3 text-[11px] text-surface-500">
+      <div className="flex gap-3 text-[11px] text-surface-300">
         <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Visto</span>
         <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-400" /> Contacto</span>
         <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-cyan-400" /> Ganado / sellado</span>
       </div>
 
       {loading ? (
-        <p className="text-surface-500 text-sm">Cargando…</p>
+        <p className="text-surface-300 text-sm">Cargando…</p>
       ) : apps.length === 0 ? (
         <div className="rounded-2xl border border-surface-700 bg-surface-900 p-12 text-center space-y-3">
           <p className="text-surface-400 text-sm">No hay postulaciones todavía.</p>
@@ -214,7 +214,7 @@ export default function ApplicationsPage() {
                       </span>
                     </div>
                     <h3 className="font-medium text-surface-100">{app.title}</h3>
-                    <p className="text-xs text-surface-500 mt-1">
+                    <p className="text-xs text-surface-300 mt-1">
                       {app.clientCountry || '—'} · Oferta ${app.submittedPrice} · {app.submittedDays}d
                       {app.avgBidPrice ? ` · Promedio $${app.avgBidPrice}` : ''}
                       {app.recommendedPrice ? ` · Sugerido $${app.recommendedPrice}` : ''}
@@ -255,7 +255,7 @@ export default function ApplicationsPage() {
         </div>
       )}
       {!loading && apps.length > 0 && totalPages > 1 && (
-        <div className="flex items-center justify-between border-t border-surface-800 pt-4 text-xs text-surface-500">
+        <div className="flex items-center justify-between border-t border-surface-800 pt-4 text-xs text-surface-300">
           <span>Página {page} de {totalPages}</span>
           <div className="flex gap-2">
             <button type="button" disabled={page === 1} onClick={() => setPage((p) => p - 1)} className="rounded border border-surface-700 px-3 py-1.5 disabled:opacity-30 hover:border-gold-500/60">Anterior</button>
@@ -321,7 +321,7 @@ function ApplicationModal({ id, onClose }: { id: string; onClose: () => void }) 
       >
         <div className="flex items-center justify-between border-b border-surface-700 px-5 py-3">
           <div className="min-w-0">
-            <p className="text-xs text-surface-500">Postulación</p>
+            <p className="text-xs text-surface-300">Postulación</p>
             <h2 className="truncate text-lg font-semibold text-surface-50">
               {app?.title || (loading ? 'Cargando…' : '—')}
             </h2>
@@ -336,7 +336,7 @@ function ApplicationModal({ id, onClose }: { id: string; onClose: () => void }) 
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
-          {loading && <p className="text-sm text-surface-500">Cargando detalle…</p>}
+          {loading && <p className="text-sm text-surface-300">Cargando detalle…</p>}
           {!loading && !app && <p className="text-sm text-red-400">No se pudo cargar</p>}
           {app && (
             <>
@@ -377,7 +377,7 @@ function ApplicationModal({ id, onClose }: { id: string; onClose: () => void }) 
                 </div>
                 <div className="p-4 space-y-3 max-h-56 overflow-y-auto">
                   {(app.messages || []).length === 0 && (
-                    <p className="text-sm text-surface-500 text-center py-6">Sin mensajes</p>
+                    <p className="text-sm text-surface-300 text-center py-6">Sin mensajes</p>
                   )}
                   {(app.messages || []).map((m: any) => (
                     <div key={m.id} className={`flex ${m.sender === 'me' ? 'justify-end' : 'justify-start'}`}>
@@ -387,7 +387,7 @@ function ApplicationModal({ id, onClose }: { id: string; onClose: () => void }) 
                         }`}
                       >
                         {m.text}
-                        <div className={`text-[10px] mt-1 ${m.sender === 'me' ? 'text-emerald-100' : 'text-surface-500'}`}>
+                        <div className={`text-[10px] mt-1 ${m.sender === 'me' ? 'text-emerald-100' : 'text-surface-300'}`}>
                           {new Date(m.timestamp).toLocaleString()}
                         </div>
                       </div>
@@ -430,7 +430,7 @@ function ApplicationModal({ id, onClose }: { id: string; onClose: () => void }) 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-surface-700 bg-surface-950/60 p-3">
-      <div className="text-[10px] uppercase tracking-wide text-surface-500">{label}</div>
+      <div className="text-[10px] uppercase tracking-wide text-surface-300">{label}</div>
       <div className="text-base font-semibold text-surface-100 mt-0.5">{value}</div>
     </div>
   );

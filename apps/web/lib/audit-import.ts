@@ -33,7 +33,7 @@ const TOOL_DEFINITIONS: ToolDefinition[] = [
   { key: 'securityHeaders', label: 'Security Headers — Seguridad', aliases: ['securityheaders', 'headersdeseguridad'] },
   { key: 'siteCheck', label: 'Sucuri SiteCheck — Malware', aliases: ['sucuri', 'sitecheck'] },
   { key: 'performance', label: 'PageSpeed Insights — Performance', aliases: ['pagespeed', 'pagespeedinsights', 'lighthouse', 'performance'] },
-  { key: 'technicalSeo', label: 'Screaming Frog — SEO técnico', aliases: ['screamingfrog', 'technicalseo', 'seotecnico'] },
+  { key: 'technicalSeo', label: 'LibreCrawl — SEO técnico (solo sitios autorizados)', aliases: ['librecrawl', 'screamingfrog', 'technicalseo', 'seotecnico'] },
   { key: 'accessibility', label: 'WAVE — Accesibilidad', aliases: ['wave', 'webaim', 'accessibility', 'accesibilidad'] },
   { key: 'uxConversion', label: 'Revisión manual — UX y conversión', aliases: ['revisionmanual', 'uxconversion', 'ux', 'conversion'] },
 ];

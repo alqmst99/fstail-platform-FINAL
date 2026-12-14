@@ -92,6 +92,16 @@ export class AuditController {
     return this.auditService.update(id, dto, workspaceId);
   }
 
+  @Post(':id/reopen')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Reopen a completed or archived audit for editing (ADMIN+)' })
+  reopen(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('workspaceId') workspaceId: string,
+  ) {
+    return this.auditService.reopen(id, workspaceId);
+  }
+
   // PATCH /api/audits/:id/sections
   @Patch(':id/sections')
   @ApiOperation({

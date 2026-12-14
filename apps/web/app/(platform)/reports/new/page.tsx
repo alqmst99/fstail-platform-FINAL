@@ -139,7 +139,7 @@ export default function NewReportPage() {
                     </span>
                     {audit.finalScore !== null && (
                       <span className="text-sm font-bold font-mono text-gold-400 tabular-nums">
-                        {audit.finalScore}/10
+                        {Math.round(audit.finalScore * 10)}/100
                       </span>
                     )}
                   </label>

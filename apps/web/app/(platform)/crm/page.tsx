@@ -15,7 +15,7 @@ export default function CrmPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
         <Link
           href="/audit/prospecting"
           className="group flex flex-col rounded-3xl border border-surface-700 bg-surface-900 p-8 transition-all duration-200 hover:border-gold-500"
@@ -52,6 +52,18 @@ export default function CrmPage() {
             Seguimiento de proyectos activos y entregables.
           </p>
           <span className="mt-6 text-sm font-medium text-gold-500">Ver proyectos →</span>
+        </Link>
+
+        <Link
+          href="/crm/osint"
+          className="group flex flex-col rounded-3xl border border-surface-700 bg-surface-900 p-8 transition-all duration-200 hover:border-gold-500"
+        >
+          <div className="mb-4 text-2xl">⌕</div>
+          <h2 className="text-xl font-semibold text-surface-100 group-hover:text-gold-400">Fuentes públicas</h2>
+          <p className="mt-2 flex-1 text-surface-400">
+            Registro por jurisdicción, enlaces, límites, caché y revisión de términos. Sin scraping automático.
+          </p>
+          <span className="mt-6 text-sm font-medium text-gold-500">Abrir registro →</span>
         </Link>
       </div>
     </div>

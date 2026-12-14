@@ -46,6 +46,12 @@ export class ClientsController {
     return this.clientsService.findAll(workspaceId, query);
   }
 
+  @Get('filters')
+  @ApiOperation({ summary: 'List available client location and industry filters' })
+  getFilterOptions(@CurrentUser('workspaceId') workspaceId: string) {
+    return this.clientsService.getFilterOptions(workspaceId);
+  }
+
   // GET /api/clients/stats
   @Get('stats')
   @ApiOperation({ summary: 'Client counts by status' })

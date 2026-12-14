@@ -37,7 +37,11 @@ type ProspectColumnId =
   | 'channel'
   | 'state'
   | 'nextAction'
-  | 'classification';
+  | 'classification'
+  | 'sourceName'
+  | 'sourceDate'
+  | 'confidenceScore'
+  | 'fieldCitations';
 
 const COLUMN_GROUPS: {
   label: string;
@@ -69,6 +73,15 @@ const COLUMN_GROUPS: {
     ],
   },
   {
+    label: 'Evidencia OSINT',
+    columns: [
+      { id: 'sourceName', label: 'Fuente primaria', width: 180 },
+      { id: 'sourceDate', label: 'Fecha fuente', width: 115 },
+      { id: 'confidenceScore', label: 'Confianza / 100', width: 110 },
+      { id: 'fieldCitations', label: 'Citas por campo', width: 240 },
+    ],
+  },
+  {
     label: 'Seguimiento',
     columns: [
       { id: 'state', label: 'Estado de prospección', width: 145 },
@@ -96,11 +109,13 @@ const AUDIT_OPTIONS: SelectOption[] = [
 
 const CHANNEL_OPTIONS: SelectOption[] = [
   { value: '', label: '—' },
+  { value: 'MANUAL_REVIEW', label: 'Revisión manual requerida' },
   { value: 'INSTAGRAM', label: 'Instagram' },
   { value: 'FACEBOOK', label: 'Facebook' },
-  { value: 'CELL_PHONE', label: 'Cell Phone' },
-  { value: 'LINKEDIN', label: 'LinkedIn' },
-  { value: 'EMAIL', label: 'Email' },
+  { value: 'LINKEDIN', label: 'LinkedIn · revisar términos' },
+  { value: 'EMAIL', label: 'Email · revisar reglas y opt-out' },
+  { value: 'WHATSAPP', label: 'WhatsApp · solo con opt-in' },
+  { value: 'NONE', label: 'No contactar' },
 ];
 
 const STATE_OPTIONS: SelectOption[] = [
@@ -129,9 +144,9 @@ const CLASSIFICATION_LABELS: Record<ProspectClassification, string> = {
 };
 
 const CLASSIFICATION_COLORS: Record<ProspectClassification, string | null> = {
-  TARGET: '#F1C232',
-  ALTERNATIVE: '#6FA8DC',
-  REFERENCE: '#00FF00',
+  TARGET: '#3b2d0b',
+  ALTERNATIVE: '#102d48',
+  REFERENCE: '#10392d',
   UNCLASSIFIED: null,
 };
 
@@ -141,6 +156,9 @@ const CHANNEL_LABELS: Record<ProspectChannel, string> = {
   CELL_PHONE: 'Cell Phone',
   LINKEDIN: 'LinkedIn',
   EMAIL: 'Email',
+  WHATSAPP: 'WhatsApp · solo con opt-in',
+  MANUAL_REVIEW: 'Revisión manual requerida',
+  NONE: 'No contactar',
 };
 
 const STATE_LABELS: Record<ProspectState, string> = {
@@ -177,7 +195,7 @@ function InlineTextCell({
   const commit = () => {
     if (draft !== value) onSave(draft);
   };
-  const className = 'w-full min-w-0 truncate border border-transparent bg-transparent px-1.5 py-1 text-[11px] leading-4 text-slate-900 placeholder:text-slate-400 hover:border-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none disabled:opacity-60';
+  const className = 'w-full min-w-0 truncate border border-transparent bg-transparent px-1.5 py-1 text-[11px] leading-4 text-surface-100 placeholder:text-surface-400 hover:border-surface-500 focus:border-gold-500 focus:bg-surface-800 focus:outline-none disabled:opacity-60';
 
   if (multiline) {
     return (
@@ -234,7 +252,7 @@ function InlineSelectCell({
       onChange={(event) => onSave(event.target.value)}
       disabled={disabled}
       title={selectOptions.find((option) => option.value === value)?.label}
-      className="w-full min-w-0 cursor-pointer truncate border border-transparent bg-transparent px-1.5 py-1 text-[11px] leading-4 text-slate-900 hover:border-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none disabled:opacity-60"
+      className="w-full min-w-0 cursor-pointer truncate border border-transparent bg-transparent px-1.5 py-1 text-[11px] leading-4 text-surface-100 hover:border-surface-500 focus:border-gold-500 focus:bg-surface-800 focus:outline-none disabled:opacity-60"
     >
       {selectOptions.map((option) => (
         <option key={`${option.value}-${option.label}`} value={option.value}>{option.label}</option>
@@ -249,6 +267,16 @@ function normalizeName(name: string) {
     .replace(/[\u0300-\u036f]/g, '')
     .trim()
     .toLocaleLowerCase();
+}
+
+function normalizeDomain(value: string | null | undefined) {
+  if (!value?.trim()) return '';
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `https://${value}`);
+    return url.hostname.replace(/^www\./i, '').toLocaleLowerCase();
+  } catch {
+    return '';
+  }
 }
 
 function getClassification(client: Client): ProspectClassification {
@@ -481,8 +509,13 @@ export default function AuditProspectingPage() {
     const result = new Map<string, Client>();
     for (const prospect of workbook.prospects) {
       const sameName = clients.filter((client) => normalizeName(client.name) === normalizeName(prospect.name));
-      const match = sameName.find((client) => isSameMarket(client, prospect))
-        ?? (sameName.length === 1 && !String(sameName[0]?.metadata?.market ?? '').trim() ? sameName[0] : undefined);
+      const importedDomain = normalizeDomain(prospect.website);
+      const match = sameName.find((client) =>
+        isSameMarket(client, prospect) &&
+        (!importedDomain || normalizeDomain(client.website) === importedDomain),
+      ) ?? (!importedDomain && sameName.length === 1 && !String(sameName[0]?.metadata?.market ?? '').trim()
+        ? sameName[0]
+        : undefined);
       if (match) result.set(prospect.name, match);
     }
     return result;
@@ -587,7 +620,9 @@ export default function AuditProspectingPage() {
   }
 
   function saveChannel(client: Client, value: string) {
-    const allowedChannel = value ? value as ProspectChannel : null;
+    const allowedChannel = client.metadata.optOut === true
+      ? 'NONE'
+      : value ? value as ProspectChannel : null;
     void saveClientUpdate(client, 'allowedChannel', { allowedChannel });
   }
 
@@ -840,27 +875,45 @@ export default function AuditProspectingPage() {
             disabled={disabled('classification')}
           />
         );
+      case 'sourceName':
+      case 'sourceDate':
+      case 'confidenceScore':
+      case 'fieldCitations': {
+        const key = column;
+        const value = client.metadata[key];
+        return (
+          <InlineTextCell
+            value={value == null ? '' : String(value)}
+            ariaLabel={`${key}: ${client.name}`}
+            multiline={key === 'fieldCitations'}
+            onSave={(nextValue) => saveClientUpdate(client, key, {
+              metadata: { [key]: key === 'confidenceScore' && nextValue.trim() !== '' ? Number(nextValue) : nextValue.trim() },
+            })}
+            disabled={disabled(key)}
+          />
+        );
+      }
     }
   }
 
   return (
-    <div className="min-h-full bg-white">
-      <header className="border-b border-slate-300 px-4 py-3 sm:px-6">
+    <div className="min-h-full bg-transparent">
+      <header className="border-b border-surface-700 px-4 py-4 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-lg font-semibold text-slate-900">Prospectos</h1>
-            <p className="mt-1 text-sm text-slate-600">Editá las celdas directamente. Los cambios se guardan en la base de datos.</p>
+            <h1 className="text-xl font-semibold text-surface-50">Prospectos</h1>
+            <p className="mt-1 text-sm text-surface-300">Editá las celdas directamente. Los cambios se guardan en la base de datos.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => exportProspectsCsv(visibleClients)}
               disabled={!visibleClients.length}
-              className="border border-slate-500 bg-white px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100 disabled:opacity-50"
+              className="rounded-lg border border-surface-600 bg-surface-900 px-3 py-2 text-sm font-medium text-surface-100 hover:border-gold-500 disabled:opacity-50"
             >
               Exportar vista CSV
             </button>
-            <Link href="/crm/clients/new" className="border border-slate-800 bg-slate-800 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700">
+            <Link href="/crm/clients/new" className="rounded-lg bg-gold-500 px-3 py-2 text-sm font-semibold text-surface-950 hover:bg-gold-400">
               + Nuevo prospecto
             </Link>
           </div>
@@ -869,12 +922,12 @@ export default function AuditProspectingPage() {
 
       <AuditTabs active="prospecting" />
 
-      <section className="border-b border-slate-300 bg-slate-50 px-4 py-3 sm:px-6">
+      <section className="border-b border-surface-700 bg-surface-900/80 px-4 py-3 sm:px-6">
         <div
           ref={toolbarRef}
-          className="sticky top-0 z-30 -mx-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 shadow-sm sm:-mx-6 sm:px-6"
+          className="sticky top-0 z-30 -mx-4 flex flex-wrap items-center justify-between gap-3 border-b border-surface-700 bg-surface-900 px-4 py-2 sm:-mx-6 sm:px-6"
         >
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-700">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-surface-200">
             <span><strong>{clients.length}</strong> prospectos</span>
             <span><strong>{targetCount}</strong> Target</span>
             <span><strong>{alternativeCount}</strong> Alternative</span>
@@ -887,13 +940,13 @@ export default function AuditProspectingPage() {
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Buscar en la tabla…"
               aria-label="Buscar prospectos"
-              className="w-full min-w-[180px] flex-1 border border-slate-400 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-blue-600 lg:w-48 lg:flex-none"
+              className="w-full min-w-[180px] flex-1 rounded-lg border border-surface-600 bg-surface-950 px-2.5 py-2 text-xs text-surface-100 outline-none focus:border-gold-500 lg:w-48 lg:flex-none"
             />
             <select
               value={filter}
               onChange={(event) => setFilter(event.target.value as AuditFilter)}
               aria-label="Filtrar por auditoría"
-              className="min-w-0 flex-1 border border-slate-400 bg-white px-2 py-1.5 text-xs text-slate-900 lg:flex-none"
+              className="min-w-0 flex-1 rounded-lg border border-surface-600 bg-surface-950 px-2 py-2 text-xs text-surface-100 lg:flex-none"
             >
               <option value="ALL">Auditoría: todas</option>
               <option value="AUDITED">Auditado</option>
@@ -903,7 +956,7 @@ export default function AuditProspectingPage() {
               value={marketFilter}
               onChange={(event) => setMarketFilter(event.target.value)}
               aria-label="Filtrar por mercado"
-              className="min-w-0 flex-1 border border-slate-400 bg-white px-2 py-1.5 text-xs text-slate-900 lg:max-w-48"
+              className="min-w-0 flex-1 rounded-lg border border-surface-600 bg-surface-950 px-2 py-2 text-xs text-surface-100 lg:max-w-48"
             >
               <option value="ALL">Mercado: todos</option>
               {markets.map((market) => <option key={market} value={market}>{market}</option>)}
@@ -912,7 +965,7 @@ export default function AuditProspectingPage() {
               value={cityFilter}
               onChange={(event) => setCityFilter(event.target.value)}
               aria-label="Filtrar por ciudad"
-              className="min-w-0 flex-1 border border-slate-400 bg-white px-2 py-1.5 text-xs text-slate-900 lg:max-w-40"
+              className="min-w-0 flex-1 rounded-lg border border-surface-600 bg-surface-950 px-2 py-2 text-xs text-surface-100 lg:max-w-40"
             >
               <option value="">Ciudad: todas</option>
               {cities.map((city) => <option key={city} value={city}>{city}</option>)}
@@ -921,7 +974,7 @@ export default function AuditProspectingPage() {
               value={locationStateFilter}
               onChange={(event) => setLocationStateFilter(event.target.value)}
               aria-label="Filtrar por estado o provincia"
-              className="min-w-0 flex-1 border border-slate-400 bg-white px-2 py-1.5 text-xs text-slate-900 lg:max-w-44"
+              className="min-w-0 flex-1 rounded-lg border border-surface-600 bg-surface-950 px-2 py-2 text-xs text-surface-100 lg:max-w-44"
             >
               <option value="">Estado/provincia: todos</option>
               {locationStates.map((state) => <option key={state} value={state}>{state}</option>)}
@@ -930,7 +983,7 @@ export default function AuditProspectingPage() {
               value={industryFilter}
               onChange={(event) => setIndustryFilter(event.target.value)}
               aria-label="Filtrar por rubro"
-              className="min-w-0 flex-1 border border-slate-400 bg-white px-2 py-1.5 text-xs text-slate-900 lg:max-w-40"
+              className="min-w-0 flex-1 rounded-lg border border-surface-600 bg-surface-950 px-2 py-2 text-xs text-surface-100 lg:max-w-40"
             >
               <option value="">Rubro: todos</option>
               {industries.map((industry) => <option key={industry} value={industry}>{industry}</option>)}
@@ -939,7 +992,7 @@ export default function AuditProspectingPage() {
               value={stateFilter}
               onChange={(event) => setStateFilter(event.target.value)}
               aria-label="Filtrar por estado de prospección"
-              className="min-w-0 flex-1 border border-slate-400 bg-white px-2 py-1.5 text-xs text-slate-900 lg:max-w-44"
+              className="min-w-0 flex-1 rounded-lg border border-surface-600 bg-surface-950 px-2 py-2 text-xs text-surface-100 lg:max-w-44"
             >
               <option value="">Seguimiento: todos</option>
               {STATE_OPTIONS.filter((option) => option.value).map((option) => (
@@ -947,16 +1000,16 @@ export default function AuditProspectingPage() {
               ))}
             </select>
             <details className="relative">
-              <summary className="cursor-pointer whitespace-nowrap border border-slate-400 bg-white px-2.5 py-1.5 text-xs text-slate-800">
+              <summary className="cursor-pointer whitespace-nowrap rounded-lg border border-surface-600 bg-surface-950 px-2.5 py-2 text-xs text-surface-100">
                 Columnas
               </summary>
-              <div className="absolute right-0 z-40 mt-1 max-h-[70vh] w-64 overflow-y-auto border border-slate-300 bg-white p-3 shadow-lg">
+              <div className="absolute right-0 z-40 mt-1 max-h-[70vh] w-64 overflow-y-auto rounded-lg border border-surface-600 bg-surface-900 p-3 shadow-lg">
                 {COLUMN_GROUPS.map((group) => (
                   <fieldset key={group.label} className="mb-3 last:mb-0">
-                    <legend className="mb-1 text-[11px] font-semibold text-slate-700">{group.label}</legend>
+                    <legend className="mb-1 text-[11px] font-semibold text-surface-200">{group.label}</legend>
                     <div className="space-y-1">
                       {group.columns.map((column) => (
-                        <label key={column.id} className="flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+                        <label key={column.id} className="flex cursor-pointer items-center gap-2 text-xs text-surface-200">
                           <input
                             type="checkbox"
                             checked={visibleColumns.has(column.id)}
@@ -982,33 +1035,33 @@ export default function AuditProspectingPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 pt-3">
-          <label className="cursor-pointer border border-slate-500 bg-white px-3 py-2 text-sm text-slate-800 hover:bg-slate-100">
+          <label className="cursor-pointer rounded-lg border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-100 hover:border-gold-500">
             Importar Excel o CSV
             <input type="file" accept=".xlsx,.csv" onChange={handleFileChange} className="sr-only" />
           </label>
-          {workbookName && <span className="text-sm text-slate-600">{workbookName}</span>}
+          {workbookName && <span className="text-sm text-surface-200">{workbookName}</span>}
           {workbook && (
             <>
-              <span className="text-xs text-slate-700">
+              <span className="text-xs text-surface-200">
                 {workbook.prospects.length} filas · {matchedProspects.size} existentes se actualizarán · {workbook.prospects.length - matchedProspects.size} nuevas · {workbook.skippedRows} filas auxiliares/vacías omitidas
               </span>
               <button
                 type="button"
                 onClick={() => void importWorkbook()}
                 disabled={importing}
-                className="border border-emerald-800 bg-emerald-800 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                className="rounded-lg border border-emerald-500/50 bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
               >
                 {importing ? `Guardando ${importProgress.done}/${importProgress.total}…` : 'Importar / actualizar filas'}
               </button>
               {workbook.referenceLinks.length > 0 && (
-                <details className="basis-full text-xs text-slate-700">
+                <details className="basis-full text-xs text-surface-200">
                   <summary className="w-fit cursor-pointer py-1 font-medium">
                     Referencias del Excel — no se importan como prospectos ({workbook.referenceLinks.length})
                   </summary>
                   <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
                     {workbook.referenceLinks.map((url) => (
                       <li key={url}>
-                        <a href={url} target="_blank" rel="noopener noreferrer" className="text-blue-800 underline">
+                        <a href={url} target="_blank" rel="noopener noreferrer" className="text-sky-300 underline">
                           {url}
                         </a>
                       </li>
@@ -1018,33 +1071,33 @@ export default function AuditProspectingPage() {
               )}
             </>
           )}
-          {fileError && <p role="alert" className="basis-full text-sm text-red-700">{fileError}</p>}
-          {importResult && <p role="status" className="basis-full text-sm text-emerald-800">{importResult}</p>}
+          {fileError && <p role="alert" className="basis-full text-sm text-red-300">{fileError}</p>}
+          {importResult && <p role="status" className="basis-full text-sm text-emerald-300">{importResult}</p>}
         </div>
       </section>
 
       {(loadError || saveError) && (
-        <p role="alert" className="border-b border-red-300 bg-red-50 px-4 py-2 text-sm text-red-800">
+        <p role="alert" className="border-b border-red-400/40 bg-red-950/60 px-4 py-2 text-sm text-red-200">
           {loadError || saveError}
         </p>
       )}
 
       <main className="p-3 sm:p-4">
-        {loading && <p className="mb-2 text-sm text-slate-600">Cargando prospectos…</p>}
+        {loading && <p className="mb-2 text-sm text-surface-300">Cargando prospectos…</p>}
         {!loading && !loadError && visibleClients.length === 0 && (
-          <div className="border border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
+          <div className="rounded-xl border border-surface-700 bg-surface-900 p-8 text-center text-sm text-surface-300">
             No hay filas para mostrar. Importá un archivo CSV o Excel, o cambiá los filtros.
           </div>
         )}
-        <div className="hidden border border-slate-400 bg-white md:block">
-          <table className="w-full min-w-[1240px] table-fixed border-collapse text-left text-[11px] leading-4 text-slate-900">
+        <div className="hidden overflow-auto rounded-xl border border-surface-600 bg-surface-900 md:block">
+          <table className="w-full min-w-[1240px] table-fixed border-collapse text-left text-[11px] leading-4 text-surface-100">
             <colgroup>
               {visibleColumnDefinitions.map((column) => (
                 <col key={column.id} style={{ width: column.width }} />
               ))}
             </colgroup>
             <thead
-              className="sticky z-20 bg-slate-200 text-[10px] font-semibold text-slate-800"
+              className="sticky z-20 bg-surface-800 text-[10px] font-semibold text-surface-100"
               style={{ top: toolbarHeight }}
             >
               <tr>
@@ -1054,7 +1107,7 @@ export default function AuditProspectingPage() {
                     <th
                       key={group.label}
                       colSpan={columns.length}
-                      className="border border-slate-400 px-2 py-1 text-left uppercase tracking-wide"
+                      className="border border-surface-600 px-2 py-2 text-left uppercase tracking-wide text-surface-200"
                     >
                       {group.label}
                     </th>
@@ -1066,7 +1119,7 @@ export default function AuditProspectingPage() {
                   <th
                     key={column.id}
                     scope="col"
-                    className={`border border-slate-400 px-2 py-1.5 ${index === 0 ? 'sticky left-0 z-30 bg-slate-200' : ''}`}
+                    className={`border border-surface-600 px-2 py-2 text-surface-100 ${index === 0 ? 'sticky left-0 z-30 bg-surface-800' : ''}`}
                   >
                     {column.label}
                   </th>
@@ -1077,13 +1130,13 @@ export default function AuditProspectingPage() {
               {visibleClients.map((client, rowIndex) => {
                 const classification = getClassification(client);
                 const rowColor = CLASSIFICATION_COLORS[classification]
-                  ?? (rowIndex % 2 === 0 ? '#FFFFFF' : '#F3F4F6');
+                  ?? (rowIndex % 2 === 0 ? '#0f172a' : '#132033');
                 return (
                   <tr key={client.id} className="align-middle">
                     {visibleColumnDefinitions.map((column, index) => (
                       <td
                         key={column.id}
-                        className={`border border-slate-300 p-0 ${index === 0 ? 'sticky left-0 z-10' : ''}`}
+                        className={`border border-surface-700 p-0 ${index === 0 ? 'sticky left-0 z-10' : ''}`}
                         style={{ backgroundColor: rowColor }}
                       >
                         {renderField(client, column.id)}
@@ -1099,33 +1152,33 @@ export default function AuditProspectingPage() {
           {visibleClients.map((client, rowIndex) => {
             const classification = getClassification(client);
             const rowColor = CLASSIFICATION_COLORS[classification]
-              ?? (rowIndex % 2 === 0 ? '#FFFFFF' : '#F3F4F6');
+              ?? (rowIndex % 2 === 0 ? '#0f172a' : '#132033');
             return (
-              <article key={client.id} className="rounded border border-slate-300 p-2" style={{ backgroundColor: rowColor }}>
+              <article key={client.id} className="rounded-xl border border-surface-700 p-2" style={{ backgroundColor: rowColor }}>
                 <div className="grid grid-cols-2 gap-x-2 gap-y-1">
                   {DEFAULT_COLUMNS.map((column) => (
                     <div key={column} className={column === 'name' || column === 'nextAction' ? 'col-span-2 min-w-0' : 'min-w-0'}>
-                      <div className="px-2 pt-1 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+                      <div className="px-2 pt-1 text-[10px] font-semibold uppercase tracking-wide text-surface-300">
                         {COLUMN_GROUPS.flatMap((group) => group.columns).find((item) => item.id === column)?.label}
                       </div>
                       {renderField(client, column)}
                     </div>
                   ))}
                 </div>
-                <details className="mt-2 border-t border-slate-300 pt-1">
-                  <summary className="cursor-pointer text-xs font-medium text-slate-700">Más datos y auditoría</summary>
+                <details className="mt-2 border-t border-surface-700 pt-1">
+                  <summary className="cursor-pointer text-xs font-medium text-surface-200">Más datos y auditoría</summary>
                   <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {COLUMN_GROUPS.map((group) => {
                       const columns = group.columns.filter((column) => !DEFAULT_COLUMNS.includes(column.id));
                       return columns.length ? (
-                        <fieldset key={group.label} className="min-w-0 border border-slate-300 p-2">
-                          <legend className="px-1 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+                        <fieldset key={group.label} className="min-w-0 border border-surface-700 p-2">
+                          <legend className="px-1 text-[10px] font-semibold uppercase tracking-wide text-surface-300">
                             {group.label}
                           </legend>
                           <div className="space-y-1">
                             {columns.map((column) => (
                               <div key={column.id} className="min-w-0">
-                                <div className="px-2 pt-1 text-[10px] font-medium text-slate-600">{column.label}</div>
+                                <div className="px-2 pt-1 text-[10px] font-medium text-surface-300">{column.label}</div>
                                 {renderField(client, column.id)}
                               </div>
                             ))}
@@ -1139,8 +1192,8 @@ export default function AuditProspectingPage() {
             );
           })}
         </div>
-        <p className="mt-2 text-xs text-slate-600">
-          Target amarillo · Alternative azul · Reference verde · Sin clasificar blanco/gris. Editá y salí de la celda para guardar; los desplegables guardan al seleccionarlos.
+        <p className="mt-2 text-xs text-surface-300">
+          Target amarillo oscuro · Alternative azul · Reference verde · Sin clasificar gris. Editá y salí de la celda para guardar; los desplegables guardan al seleccionarlos.
         </p>
       </main>
     </div>

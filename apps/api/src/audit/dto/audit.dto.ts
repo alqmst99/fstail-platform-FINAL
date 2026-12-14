@@ -89,6 +89,12 @@ export class AuditGeneralInfoDto {
   @IsString()
   @MaxLength(50000)
   context?: string;
+
+  @ApiPropertyOptional({ example: 'Revisión de información pública, no es auditoría de seguridad' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  disclaimer?: string;
 }
 
 // ── Create audit ─────────────────────────────────────────────────────
@@ -104,13 +110,13 @@ export class CreateAuditDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()
-  clientId?: string;
+  clientId?: string | null;
 
   @Transform(({ value }) => value === '' ? undefined : value)
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()
-  projectId?: string;
+  projectId?: string | null;
 
   @Transform(({ value }) => value === '' ? undefined : value)
   @ApiPropertyOptional({ description: 'Use null for default template' })
@@ -150,6 +156,18 @@ export class UpdateAuditDto extends PartialType(CreateAuditDto) {
   @IsOptional()
   @IsIn(AUDIT_STATUSES)
   status?: AuditStatus;
+
+  @Transform(({ value }) => value === '' ? undefined : value)
+  @ApiPropertyOptional({ description: 'Set to null to unlink the client' })
+  @IsOptional()
+  @IsUUID()
+  override clientId?: string | null;
+
+  @Transform(({ value }) => value === '' ? undefined : value)
+  @ApiPropertyOptional({ description: 'Set to null to unlink the project' })
+  @IsOptional()
+  @IsUUID()
+  override projectId?: string | null;
 }
 
 // ── Query ─────────────────────────────────────────────────────────────
@@ -169,4 +187,19 @@ export class QueryAuditsDto extends PaginationDto {
   @IsOptional()
   @IsUUID()
   projectId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  country?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  state?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  city?: string;
 }

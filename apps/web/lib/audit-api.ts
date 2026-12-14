@@ -42,7 +42,13 @@ export interface AuditSummary {
   version: number;
   createdAt: string;
   updatedAt: string;
-  client: { id: string; name: string } | null;
+  client: {
+    id: string;
+    name: string;
+    country?: string | null;
+    state?: string | null;
+    city?: string | null;
+  } | null;
   project: { id: string; title: string } | null;
   createdBy: { id: string; displayName: string };
 }
@@ -95,7 +101,17 @@ function qs(params: Record<string, unknown>) {
 }
 
 export const auditApi = {
-  list: (params: { page?: number; pageSize?: number; search?: string; status?: AuditStatus; clientId?: string; projectId?: string } = {}) =>
+  list: (params: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    status?: AuditStatus;
+    clientId?: string;
+    projectId?: string;
+    country?: string;
+    state?: string;
+    city?: string;
+  } = {}) =>
     api<{ data: AuditSummary[]; total: number; totalPages: number }>(`/audits${qs(params)}`),
 
   stats: () => api<AuditStats>('/audits/stats'),
@@ -107,8 +123,16 @@ export const auditApi = {
   create: (data: { title: string; clientId?: string; projectId?: string; templateId?: string; generalInfo?: Record<string, string> }) =>
     api<AuditSummary>('/audits', { method: 'POST', body: data }),
 
-  update: (id: string, data: Partial<{ title: string; status: AuditStatus; clientId: string; projectId: string }>) =>
+  update: (id: string, data: Partial<{
+    title: string;
+    status: AuditStatus;
+    clientId: string | null;
+    projectId: string | null;
+    generalInfo: Record<string, string>;
+  }>) =>
     api<AuditSummary>(`/audits/${id}`, { method: 'PATCH', body: data }),
+
+  reopen: (id: string) => api<AuditSummary>(`/audits/${id}/reopen`, { method: 'POST' }),
 
   updateSections: (id: string, sections: Partial<AuditSection>[], version: number) =>
     api<AuditDetail & { isComplete: boolean }>(`/audits/${id}/sections`, {

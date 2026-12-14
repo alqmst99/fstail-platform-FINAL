@@ -101,6 +101,7 @@ export class ReportsService {
           title:      true,
           status:     true,
           finalScore: true,
+          generalInfo: true,
           sections:   true,
           client:     { select: { id: true, name: true } },
         },
@@ -282,7 +283,10 @@ export class ReportsService {
           title:        audit.title,
           clientName:   audit.client?.name ?? null,
           status:       audit.status,
-          finalScore:   audit.finalScore,
+          finalScore:   audit.finalScore === null ? null : Math.round(audit.finalScore * 10),
+          scoreScale:   100,
+          disclaimer:   (audit.generalInfo as any)?.disclaimer
+            ?? 'revisión de información pública, no es auditoría de seguridad',
           grade:        scoreResult.grade,
           sections:     sections.map((s: any) => ({
             key:          s.key,
@@ -305,8 +309,9 @@ export class ReportsService {
           scores:   audits.map((a) => ({
             id:    a.id,
             title: a.title,
-            score: a.finalScore,
+            score: a.finalScore === null ? null : Math.round(a.finalScore * 10),
           })),
+          scoreScale: 100,
         },
       });
     }

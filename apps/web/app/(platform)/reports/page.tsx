@@ -58,7 +58,7 @@ export default function ReportsPage() {
       </div>
 
       <div className="flex-1 overflow-auto p-4 sm:p-6">
-        {loading && <p className="text-sm text-surface-500">Cargando…</p>}
+        {loading && <p className="text-sm text-surface-300">Cargando…</p>}
         {error && (
           <p className="mb-3 rounded-md border border-red-500/40 bg-red-950/40 px-3 py-2 text-sm text-red-300">{error}</p>
         )}
@@ -70,17 +70,17 @@ export default function ReportsPage() {
             </Link>
           </div>
         )}
-        <div className="space-y-2">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {reports.map((r) => (
             <Link
               key={r.id}
               href={`/reports/${r.id}`}
-              className="block rounded-xl border border-surface-700 bg-surface-900/80 p-4 transition hover:border-gold-500/40"
+              className="group block rounded-xl border border-surface-700 bg-surface-900/80 p-5 transition hover:-translate-y-0.5 hover:border-gold-500/50 hover:bg-surface-800"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="font-medium text-surface-100">{r.title}</h3>
-                  <p className="mt-1 text-xs text-surface-500">
+                  <h3 className="font-semibold text-surface-50 group-hover:text-gold-200">{r.title}</h3>
+                  <p className="mt-2 text-sm text-surface-300">
                     {r.createdBy?.displayName || '—'} · {new Date(r.createdAt).toLocaleDateString()}
                   </p>
                 </div>
@@ -98,7 +98,7 @@ export default function ReportsPage() {
           ))}
         </div>
         {totalPages > 1 && (
-          <div className="mt-4 flex justify-between text-xs text-surface-500">
+          <div className="mt-4 flex justify-between text-xs text-surface-300">
             <span>
               Página {page}/{totalPages}
             </span>

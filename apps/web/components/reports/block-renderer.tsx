@@ -80,6 +80,7 @@ function AuditSummaryBlock({
 }) {
   const grade = data['grade'] as Grade | null;
   const score = data['finalScore'] as number | null;
+  const scoreScale = data['scoreScale'] === 100 ? 100 : 10;
   const sections = (data['sections'] as any[]) ?? [];
   const color = grade ? GRADE_COLORS[grade] : '#64748b';
 
@@ -101,8 +102,8 @@ function AuditSummaryBlock({
           {score !== null && (
             <div className="text-right">
               <p className="text-2xl font-bold tabular-nums" style={{ color }}>
-                {score}
-                <span className="text-sm font-normal text-surface-500">/10</span>
+                {score !== null && scoreScale === 10 ? Math.round(score * 10) : score}
+                <span className="text-sm font-normal text-surface-300">/{scoreScale}</span>
               </p>
               {grade && (
                 <p className="text-xs" style={{ color }}>
@@ -113,6 +114,10 @@ function AuditSummaryBlock({
           )}
         </div>
       </div>
+
+      <p className="border-b border-surface-700 bg-amber-500/10 px-5 py-3 text-xs text-amber-100">
+        {String(data['disclaimer'] ?? 'Revisión de información pública; no es una auditoría de seguridad.')}
+      </p>
 
       {/* Section scores */}
       {sections.length > 0 && (
@@ -159,7 +164,8 @@ function AuditComparisonBlock({ data }: { data: Record<string, unknown> }) {
   const scores = (data['scores'] as any[]) ?? [];
   if (scores.length === 0) return null;
 
-  const max = Math.max(...scores.map((s) => s.score ?? 0), 10);
+  const scoreScale = data['scoreScale'] === 100 ? 100 : 10;
+  const max = Math.max(...scores.map((s) => s.score ?? 0), scoreScale);
 
   return (
     <div className="rounded-lg border border-surface-700 bg-surface-800 p-5">
@@ -168,13 +174,14 @@ function AuditComparisonBlock({ data }: { data: Record<string, unknown> }) {
       </h3>
       <div className="space-y-3">
         {scores.map((s: any) => {
-          const pct = s.score !== null ? (s.score / max) * 100 : 0;
+          const normalizedScore = s.score !== null && scoreScale === 10 ? Math.round(s.score * 10) : s.score;
+          const pct = normalizedScore !== null ? (normalizedScore / max) * 100 : 0;
           return (
             <div key={s.id}>
               <div className="flex items-center justify-between mb-1">
                 <span className="text-sm text-surface-300 truncate max-w-xs">{s.title}</span>
                 <span className="text-sm font-bold font-mono text-gold-400 tabular-nums ml-3">
-                  {s.score ?? '—'}
+                  {normalizedScore ?? '—'}/{scoreScale}
                 </span>
               </div>
               <div className="h-2 w-full rounded-full bg-surface-700">

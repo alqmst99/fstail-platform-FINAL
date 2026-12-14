@@ -15,6 +15,7 @@ import { ReportsModule } from './reports/reports.module';
 import { SettingsModule } from './settings/settings.module';
 import { ApplicationsModule } from './applications/applications.module';
 import { DailyTasksModule } from './daily-tasks/daily-tasks.module';
+import { OsintModule } from './osint/osint.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -38,6 +39,7 @@ import { HealthController } from './health.controller';
     SettingsModule,
     ApplicationsModule,
     DailyTasksModule,
+    OsintModule,
   ],
   controllers: [HealthController],
 })

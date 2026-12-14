@@ -9,7 +9,15 @@ type ProjectStatus = 'ACTIVE' | 'COMPLETED' | 'ON_HOLD' | 'CANCELLED';
 
 export type ProspectHighlight = 'none' | 'green' | 'yellow' | 'blue' | 'white';
 export type ProspectAuditStatus = 'AUDITED' | 'NOT_AUDITED';
-export type ProspectChannel = 'INSTAGRAM' | 'FACEBOOK' | 'CELL_PHONE' | 'LINKEDIN' | 'EMAIL';
+export type ProspectChannel =
+  | 'INSTAGRAM'
+  | 'FACEBOOK'
+  | 'CELL_PHONE'
+  | 'LINKEDIN'
+  | 'EMAIL'
+  | 'WHATSAPP'
+  | 'MANUAL_REVIEW'
+  | 'NONE';
 export type ProspectState =
   | 'REJECTED'
   | 'ACCEPTED'
@@ -35,6 +43,32 @@ export interface ProspectMetadata extends Record<string, unknown> {
   city?: string;
   country?: string;
   state?: string;
+  sourceName?: string;
+  sourceDate?: string;
+  retentionUntil?: string;
+  legalName?: string;
+  tradeName?: string;
+  domain?: string;
+  confidenceScore?: number | null;
+  fieldCitations?: string;
+  googleBusinessUrl?: string;
+  reviewsScore?: number | null;
+  reviewsCount?: number | null;
+  professionalLicense?: string;
+  recentPermits?: string;
+  detectedStack?: string;
+  pageSpeedScore?: number | null;
+  sslOk?: boolean | null;
+  visibleLeadForm?: boolean | null;
+  publicWhatsApp?: string;
+  publicDecisionMaker?: string;
+  decisionMakerSource?: string;
+  businessEmailVerified?: boolean;
+  auditPaidOffer?: string;
+  auditFreeCostInternalUsd?: number | null;
+  contractSigned?: string;
+  optOut?: boolean;
+  optOutDate?: string;
   auditScore?: number | null;
   auditFindings?: string;
   auditReportUrl?: string;
@@ -51,6 +85,9 @@ export interface ProspectMetadata extends Record<string, unknown> {
 export interface Client {
   id: string;
   name: string;
+  country: string | null;
+  state: string | null;
+  city: string | null;
   email: string | null;
   phone: string | null;
   website: string | null;
@@ -83,8 +120,19 @@ export interface Project {
   status: ProjectStatus;
   createdAt: string;
   updatedAt: string;
-  client: { id: string; name: string; status: ClientStatus } | null;
+  client: {
+    id: string;
+    name: string;
+    status: ClientStatus;
+    country: string | null;
+    state: string | null;
+    city: string | null;
+  } | null;
   _count: { audits: number };
+}
+
+export interface ProjectDetail extends Project {
+  audits: { id: string; title: string; status: string; finalScore: number | null; createdAt: string }[];
 }
 
 export interface Paginated<T> {
@@ -127,15 +175,28 @@ function qs(params: Record<string, unknown>) {
 // ── Clients ───────────────────────────────────────────────────────────
 
 export const clientsApi = {
-  list: (params: { page?: number; pageSize?: number; search?: string; status?: ClientStatus } = {}) =>
+  list: (params: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    status?: ClientStatus;
+    country?: string;
+    state?: string;
+    city?: string;
+    industry?: string;
+  } = {}) =>
     api<Paginated<Client>>(`/clients${qs(params)}`),
 
   stats: () => api<ClientStats>('/clients/stats'),
+  filterOptions: () => api<{ countries: string[]; states: string[]; cities: string[]; industries: string[] }>('/clients/filters'),
 
   get: (id: string) => api<ClientDetail>(`/clients/${id}`),
 
   create: (data: {
     name: string;
+    country?: string | null;
+    state?: string | null;
+    city?: string | null;
     email?: string | null;
     phone?: string | null;
     website?: string | null;
@@ -158,6 +219,9 @@ export const clientsApi = {
     id: string,
     data: Partial<{
       name: string;
+      country?: string | null;
+      state?: string | null;
+      city?: string | null;
       email?: string | null;
       phone?: string | null;
       website?: string | null;
@@ -185,12 +249,21 @@ export const clientsApi = {
 // ── Projects ──────────────────────────────────────────────────────────
 
 export const projectsApi = {
-  list: (params: { page?: number; pageSize?: number; search?: string; status?: ProjectStatus; clientId?: string } = {}) =>
+  list: (params: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    status?: ProjectStatus;
+    clientId?: string;
+    country?: string;
+    state?: string;
+    city?: string;
+  } = {}) =>
     api<Paginated<Project>>(`/projects${qs(params)}`),
 
   stats: () => api<Record<string, number>>('/projects/stats'),
 
-  get: (id: string) => api<Project & { audits: any[] }>(`/projects/${id}`),
+  get: (id: string) => api<ProjectDetail>(`/projects/${id}`),
 
   create: (data: { title: string; description?: string; clientId?: string; status?: ProjectStatus }) =>
     api<Project>('/projects', { method: 'POST', body: data }),
@@ -200,7 +273,7 @@ export const projectsApi = {
     data: Partial<{
       title: string;
       description?: string;
-      clientId?: string;
+      clientId?: string | null;
       status?: ProjectStatus;
     }>
   ) =>

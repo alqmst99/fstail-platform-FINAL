@@ -18,6 +18,15 @@ export class ProjectsService {
       deletedAt: null,
       ...(query.status && { status: query.status }),
       ...(query.clientId && { clientId: query.clientId }),
+      ...((query.country || query.state || query.city) && {
+        client: {
+          is: {
+            ...(query.country && { country: query.country }),
+            ...(query.state && { state: query.state }),
+            ...(query.city && { city: query.city }),
+          },
+        },
+      }),
       ...(query.search && {
         OR: [
           { title: { contains: query.search, mode: 'insensitive' as const } },
@@ -39,7 +48,9 @@ export class ProjectsService {
           status: true,
           createdAt: true,
           updatedAt: true,
-          client: { select: { id: true, name: true, status: true } },
+          client: {
+            select: { id: true, name: true, status: true, country: true, state: true, city: true },
+          },
           _count: { select: { audits: true } },
         },
       }),
@@ -53,7 +64,17 @@ export class ProjectsService {
     const project = await this.prisma.project.findFirst({
       where: { id, workspaceId, deletedAt: null },
       include: {
-        client: { select: { id: true, name: true, email: true, status: true } },
+        client: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            status: true,
+            country: true,
+            state: true,
+            city: true,
+          },
+        },
         audits: {
           where: { deletedAt: null },
           orderBy: { createdAt: 'desc' },

@@ -9,12 +9,13 @@ interface ScoreDisplayProps {
 
 export function ScoreDisplay({ result, size = 'lg' }: ScoreDisplayProps) {
   const { finalScore, grade, scoredSections, totalSections, isComplete } = result;
+  const publicScore = finalScore === null ? null : Math.round(finalScore * 10);
 
   const dim = size === 'lg' ? 120 : 72;
   const stroke = size === 'lg' ? 8 : 5;
   const r = (dim - stroke) / 2;
   const circumference = 2 * Math.PI * r;
-  const pct = finalScore !== null ? finalScore / 10 : 0;
+  const pct = publicScore !== null ? publicScore / 100 : 0;
   const offset = circumference * (1 - pct);
   const color = grade ? GRADE_COLORS[grade] : '#334155';
 
@@ -46,16 +47,16 @@ export function ScoreDisplay({ result, size = 'lg' }: ScoreDisplayProps) {
 
         {/* Center text */}
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          {finalScore !== null ? (
+          {publicScore !== null ? (
             <>
               <span
                 className={`font-bold tabular-nums leading-none ${size === 'lg' ? 'text-2xl' : 'text-lg'}`}
                 style={{ color }}
               >
-                {finalScore}
+                {publicScore}
               </span>
               {size === 'lg' && (
-                <span className="text-xs text-surface-500">/ 10</span>
+                <span className="text-xs text-surface-300">/ 100</span>
               )}
             </>
           ) : (

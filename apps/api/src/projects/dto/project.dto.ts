@@ -8,7 +8,7 @@ import {
   MinLength,
   IsObject,
 } from 'class-validator';
-import { PartialType, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { OmitType, PartialType, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 type ProjectStatus = 'ACTIVE' | 'COMPLETED' | 'ON_HOLD' | 'CANCELLED';
 const PROJECT_STATUSES: ProjectStatus[] = ['ACTIVE', 'COMPLETED', 'ON_HOLD', 'CANCELLED'];
@@ -43,7 +43,14 @@ export class CreateProjectDto {
   metadata?: Record<string, unknown>;
 }
 
-export class UpdateProjectDto extends PartialType(CreateProjectDto) {}
+export class UpdateProjectDto extends PartialType(
+  OmitType(CreateProjectDto, ['clientId'] as const),
+) {
+  @ApiPropertyOptional({ description: 'Set to null to unlink the project from its client' })
+  @IsOptional()
+  @IsUUID()
+  clientId?: string | null;
+}
 
 export class QueryProjectsDto extends PaginationDto {
   @ApiPropertyOptional({ enum: ['ACTIVE', 'COMPLETED', 'ON_HOLD', 'CANCELLED'] })
@@ -55,4 +62,19 @@ export class QueryProjectsDto extends PaginationDto {
   @IsOptional()
   @IsUUID()
   clientId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  country?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  state?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  city?: string;
 }

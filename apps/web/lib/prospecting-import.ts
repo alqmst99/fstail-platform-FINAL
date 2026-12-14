@@ -106,6 +106,16 @@ function normalizeName(value: string) {
     .toLocaleLowerCase();
 }
 
+function normalizeDomain(value: string) {
+  if (!value.trim()) return '';
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `https://${value}`);
+    return url.hostname.replace(/^www\./i, '').toLocaleLowerCase();
+  } catch {
+    return '';
+  }
+}
+
 function cellText(value: ExcelJS.CellValue | null | undefined) {
   if (value === null || value === undefined) return '';
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
@@ -211,7 +221,7 @@ function parseRows(
 
   const prospects: ImportedProspect[] = [];
   const referenceLinks = new Set<string>();
-  const seenNames = new Set<string>();
+  const seenIdentities = new Set<string>();
   let skippedRows = 0;
 
   for (let rowIndex = 1; rowIndex < rows.length; rowIndex += 1) {
@@ -237,17 +247,20 @@ function parseRows(
     }
 
     const normalizedName = normalizeName(name);
-    if (seenNames.has(normalizedName)) {
-      skippedRows += 1;
-      continue;
-    }
-    seenNames.add(normalizedName);
-
     const industry = row.get('rubro') || row.get('industry') || row.get('sector') || '';
     const contact = row.get('contacto') || row.get('contact') || row.get('email') || '';
     const email = looksLikeEmail(contact) ? contact : null;
     const phone = !email && looksLikePhone(contact) ? contact : null;
     const rawWebsite = row.get('web') || row.get('website') || row.get('url') || '';
+    const domain = normalizeDomain(rawWebsite);
+    const identity = domain
+      ? `${normalizedName}::${domain}`
+      : `${normalizedName}::${normalizeName(sheetName)}`;
+    if (seenIdentities.has(identity)) {
+      skippedRows += 1;
+      continue;
+    }
+    seenIdentities.add(identity);
     const auditText = (row.get('auditado') || row.get('auditoria') || row.get('audited') || '').toLowerCase();
     const audited: ProspectAuditStatus | null = /^auditado|^yes|^si$/.test(auditText)
       ? 'AUDITED'
