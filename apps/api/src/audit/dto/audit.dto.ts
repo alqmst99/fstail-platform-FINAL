@@ -178,6 +178,18 @@ export class UpdateAuditSectionsDto {
   configurationOnly?: boolean;
 }
 
+export class DeleteAuditSectionDto {
+  @ApiProperty({ description: 'Key of a custom section to remove' })
+  @IsString()
+  @MaxLength(120)
+  key!: string;
+
+  @ApiProperty({ description: 'Optimistic lock version — must match current DB version' })
+  @IsInt()
+  @Min(1)
+  version!: number;
+}
+
 // ── Update metadata ───────────────────────────────────────────────────
 
 export class UpdateAuditDto extends PartialType(CreateAuditDto) {
@@ -202,6 +214,12 @@ export class UpdateAuditDto extends PartialType(CreateAuditDto) {
 // ── Query ─────────────────────────────────────────────────────────────
 
 export class QueryAuditsDto extends PaginationDto {
+  @ApiPropertyOptional({ type: Boolean, description: 'List soft-deleted audits' })
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsOptional()
+  @IsBoolean()
+  archived?: boolean;
+
   @ApiPropertyOptional({ enum: ['DRAFT', 'IN_PROGRESS', 'DONE', 'ARCHIVED'] })
   @IsOptional()
   @IsIn(AUDIT_STATUSES)

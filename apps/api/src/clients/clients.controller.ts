@@ -103,4 +103,14 @@ export class ClientsController {
   ) {
     return this.clientsService.remove(id, user.workspaceId!, user);
   }
+
+  @Post(':id/restore')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Restore a soft-deleted client (ADMIN+)' })
+  restore(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.clientsService.restore(id, user.workspaceId!, user);
+  }
 }

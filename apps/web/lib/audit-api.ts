@@ -111,6 +111,7 @@ export const auditApi = {
     country?: string;
     state?: string;
     city?: string;
+    archived?: boolean;
   } = {}) =>
     api<{ data: AuditSummary[]; total: number; totalPages: number }>(`/audits${qs(params)}`),
 
@@ -149,6 +150,12 @@ export const auditApi = {
     api<AuditSummary>(`/audits/${id}/submit`, { method: 'POST' }),
 
   delete: (id: string) => api<void>(`/audits/${id}`, { method: 'DELETE' }),
+  restore: (id: string) => api<void>(`/audits/${id}/restore`, { method: 'POST' }),
+  removeCustomSection: (id: string, key: string, version: number) =>
+    api<AuditDetail>(`/audits/${id}/sections`, {
+      method: 'DELETE',
+      body: { key, version },
+    }),
 };
 
 // ── Helpers ───────────────────────────────────────────────────────────

@@ -20,7 +20,7 @@ export class ClientsService {
   async findAll(workspaceId: string, query: QueryClientsDto) {
     const where = {
       workspaceId,
-      deletedAt: null,
+      deletedAt: query.archived ? { not: null } : null,
       ...(query.status && { status: query.status }),
       ...(query.country && { country: query.country }),
       ...(query.state && { state: query.state }),
@@ -213,6 +213,22 @@ export class ClientsService {
     return this.prisma.client.update({
       where: { id },
       data: { deletedAt: new Date() },
+    });
+  }
+
+  async restore(id: string, workspaceId: string, user: AuthUser) {
+    const client = await this.prisma.client.findFirst({
+      where: { id, workspaceId, deletedAt: { not: null } },
+      select: { id: true },
+    });
+    if (!client) throw new NotFoundException(`Archived client ${id} not found`);
+    if (user.role === 'ANALYST' || user.role === 'CLIENT') {
+      throw new ForbiddenException('Insufficient permissions to restore clients');
+    }
+
+    return this.prisma.client.update({
+      where: { id },
+      data: { deletedAt: null },
     });
   }
 

@@ -83,4 +83,14 @@ export class ProjectsController {
   ) {
     return this.projectsService.remove(id, workspaceId);
   }
+
+  @Post(':id/restore')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Restore a soft-deleted project (ADMIN+)' })
+  restore(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('workspaceId') workspaceId: string,
+  ) {
+    return this.projectsService.restore(id, workspaceId);
+  }
 }

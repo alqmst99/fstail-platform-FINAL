@@ -4,11 +4,13 @@ import {
   IsEmail,
   IsOptional,
   IsIn,
+  IsBoolean,
   MaxLength,
   MinLength,
   IsObject,
 } from 'class-validator';
 import { PartialType, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 
 type ClientStatus = 'LEAD' | 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
 const CLIENT_STATUSES: ClientStatus[] = ['LEAD', 'ACTIVE', 'INACTIVE', 'ARCHIVED'];
@@ -147,6 +149,12 @@ export class CreateClientDto {
 export class UpdateClientDto extends PartialType(CreateClientDto) {}
 
 export class QueryClientsDto extends PaginationDto {
+  @ApiPropertyOptional({ type: Boolean, description: 'List soft-deleted clients' })
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsOptional()
+  @IsBoolean()
+  archived?: boolean;
+
   @ApiPropertyOptional({ enum: ['LEAD', 'ACTIVE', 'INACTIVE', 'ARCHIVED'] })
   @IsOptional()
   @IsIn(CLIENT_STATUSES)

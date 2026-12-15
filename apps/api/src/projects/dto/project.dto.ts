@@ -4,6 +4,7 @@ import {
   IsOptional,
   IsIn,
   IsUUID,
+  IsBoolean,
   MaxLength,
   MinLength,
   IsObject,
@@ -13,6 +14,7 @@ import { OmitType, PartialType, ApiProperty, ApiPropertyOptional } from '@nestjs
 type ProjectStatus = 'ACTIVE' | 'COMPLETED' | 'ON_HOLD' | 'CANCELLED';
 const PROJECT_STATUSES: ProjectStatus[] = ['ACTIVE', 'COMPLETED', 'ON_HOLD', 'CANCELLED'];
 import { PaginationDto } from '../../common/dto/pagination.dto';
+import { Transform } from 'class-transformer';
 
 export class CreateProjectDto {
   @ApiProperty({ example: 'Website Redesign — Acme Corp' })
@@ -53,6 +55,12 @@ export class UpdateProjectDto extends PartialType(
 }
 
 export class QueryProjectsDto extends PaginationDto {
+  @ApiPropertyOptional({ type: Boolean, description: 'List soft-deleted projects' })
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsOptional()
+  @IsBoolean()
+  archived?: boolean;
+
   @ApiPropertyOptional({ enum: ['ACTIVE', 'COMPLETED', 'ON_HOLD', 'CANCELLED'] })
   @IsOptional()
   @IsIn(PROJECT_STATUSES)

@@ -15,7 +15,7 @@ export class ProjectsService {
   async findAll(workspaceId: string, query: QueryProjectsDto) {
     const where = {
       workspaceId,
-      deletedAt: null,
+      deletedAt: query.archived ? { not: null } : null,
       ...(query.status && { status: query.status }),
       ...(query.clientId && { clientId: query.clientId }),
       ...((query.country || query.state || query.city) && {
@@ -143,6 +143,18 @@ export class ProjectsService {
     return this.prisma.project.update({
       where: { id },
       data: { deletedAt: new Date() },
+    });
+  }
+
+  async restore(id: string, workspaceId: string) {
+    const project = await this.prisma.project.findFirst({
+      where: { id, workspaceId, deletedAt: { not: null } },
+      select: { id: true },
+    });
+    if (!project) throw new NotFoundException(`Archived project ${id} not found`);
+    return this.prisma.project.update({
+      where: { id },
+      data: { deletedAt: null },
     });
   }
 

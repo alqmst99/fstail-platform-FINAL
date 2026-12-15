@@ -6,6 +6,7 @@ import { OsintReportButton } from '../../../../../components/crm/osint-report-bu
 import { calculateOsintScore } from '../../../../../lib/osint-research';
 import type { Metadata } from 'next';
 import { serverApiFetch } from '../../../../../lib/server-api';
+import { ArchiveRecordButton } from '../../../../../components/archive-record-button';
 
 async function fetchClient(id: string) {
   const res = await serverApiFetch(`/clients/${id}`);
@@ -38,6 +39,7 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
           <StatusBadge status={client.status} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <ArchiveRecordButton type="client" id={client.id} redirectTo="/crm/clients" />
           <OsintReportButton clientId={client.id} />
           <Link
             href={`/crm/clients/${client.id}/osint`}

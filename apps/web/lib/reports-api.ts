@@ -52,7 +52,7 @@ function qs(params: Record<string, unknown>) {
 }
 
 export const reportsApi = {
-  list: (params: { page?: number; search?: string } = {}) =>
+  list: (params: { page?: number; search?: string; archived?: boolean } = {}) =>
     api<{ data: ReportSummary[]; total: number; totalPages: number }>(
       `/reports${qs(params)}`,
     ),
@@ -83,6 +83,8 @@ export const reportsApi = {
 
   delete: (id: string) =>
     api<void>(`/reports/${id}`, { method: 'DELETE' }),
+  restore: (id: string) =>
+    api<void>(`/reports/${id}/restore`, { method: 'POST' }),
 
   // Public portal — no auth cookie needed
   getPortal: (token: string) =>

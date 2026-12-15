@@ -186,6 +186,7 @@ export const clientsApi = {
     state?: string;
     city?: string;
     industry?: string;
+    archived?: boolean;
   } = {}) =>
     api<Paginated<Client>>(`/clients${qs(params)}`),
 
@@ -246,6 +247,7 @@ export const clientsApi = {
       body: data,
     }),
   delete: (id: string) => api<void>(`/clients/${id}`, { method: 'DELETE' }),
+  restore: (id: string) => api<void>(`/clients/${id}/restore`, { method: 'POST' }),
 };
 
 // ── Projects ──────────────────────────────────────────────────────────
@@ -260,6 +262,7 @@ export const projectsApi = {
     country?: string;
     state?: string;
     city?: string;
+    archived?: boolean;
   } = {}) =>
     api<Paginated<Project>>(`/projects${qs(params)}`),
 
@@ -284,4 +287,5 @@ export const projectsApi = {
       body: data,
     }),
   delete: (id: string) => api<void>(`/projects/${id}`, { method: 'DELETE' }),
+  restore: (id: string) => api<void>(`/projects/${id}/restore`, { method: 'POST' }),
 };

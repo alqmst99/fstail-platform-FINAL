@@ -19,6 +19,7 @@ import {
   CreateAuditDto,
   UpdateAuditDto,
   UpdateAuditSectionsDto,
+  DeleteAuditSectionDto,
   QueryAuditsDto,
 } from './dto/audit.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -119,6 +120,16 @@ export class AuditController {
     return this.auditService.updateSections(id, dto, workspaceId);
   }
 
+  @Delete(':id/sections')
+  @ApiOperation({ summary: 'Remove a custom section from an audit' })
+  removeCustomSection(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: DeleteAuditSectionDto,
+    @CurrentUser('workspaceId') workspaceId: string,
+  ) {
+    return this.auditService.removeCustomSection(id, dto, workspaceId);
+  }
+
   // POST /api/audits/:id/submit
   @Post(':id/submit')
   @HttpCode(HttpStatus.OK)
@@ -141,5 +152,15 @@ export class AuditController {
     @CurrentUser('workspaceId') workspaceId: string,
   ) {
     return this.auditService.remove(id, workspaceId);
+  }
+
+  @Post(':id/restore')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Restore a soft-deleted audit (ADMIN+)' })
+  restore(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('workspaceId') workspaceId: string,
+  ) {
+    return this.auditService.restore(id, workspaceId);
   }
 }

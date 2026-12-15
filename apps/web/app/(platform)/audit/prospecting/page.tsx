@@ -19,6 +19,7 @@ import {
   type ProspectWorkbookImport,
 } from '../../../../lib/prospecting-import';
 import { calculateOsintScore, hasOsintEvidence } from '../../../../lib/osint-research';
+import { useAuth } from '../../../../lib/use-auth';
 
 type AuditFilter = 'ALL' | 'AUDITED' | 'NOT_AUDITED';
 type ClientUpdate = Parameters<typeof clientsApi.update>[1];
@@ -472,6 +473,8 @@ export default function AuditProspectingPage() {
   const [importProgress, setImportProgress] = useState({ done: 0, total: 0 });
   const [importResult, setImportResult] = useState('');
   const [savingCells, setSavingCells] = useState<Set<string>>(new Set());
+  const [archivingClientId, setArchivingClientId] = useState<string | null>(null);
+  const { user } = useAuth();
 
   const loadClients = useCallback(async () => {
     setLoadError('');
@@ -602,6 +605,24 @@ export default function AuditProspectingPage() {
         next.delete(saveKey);
         return next;
       });
+    }
+  }
+
+  async function archiveProspect(client: Client) {
+    if (!window.confirm(`¿Mover "${client.name}" a la papelera? Podrás restaurarlo desde Clientes.`)) return;
+    setArchivingClientId(client.id);
+    setSaveError('');
+    try {
+      await clientsApi.delete(client.id);
+      setClients((current) => current.filter((item) => item.id !== client.id));
+    } catch (error: unknown) {
+      setSaveError(
+        error instanceof Error
+          ? `No se pudo archivar "${client.name}": ${error.message}`
+          : `No se pudo archivar "${client.name}".`,
+      );
+    } finally {
+      setArchivingClientId(null);
     }
   }
 
@@ -755,6 +776,18 @@ export default function AuditProspectingPage() {
             >
               ficha
             </Link>
+            {(user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') && (
+              <button
+                type="button"
+                aria-label={`Archivar prospecto ${client.name}`}
+                title="Mover a la papelera; se puede restaurar desde Clientes"
+                disabled={archivingClientId === client.id || savingCells.has(`${client.id}:name`)}
+                onClick={() => void archiveProspect(client)}
+                className="shrink-0 px-1 text-[10px] font-medium text-red-700 underline underline-offset-2 hover:text-red-900 disabled:opacity-50"
+              >
+                {archivingClientId === client.id ? '…' : 'Archivar'}
+              </button>
+            )}
           </div>
         );
       case 'city':

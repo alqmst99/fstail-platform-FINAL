@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { clientsApi, projectsApi, type Client, type ProjectDetail } from '../../../../../lib/crm-api';
+import { ArchiveRecordButton } from '../../../../../components/archive-record-button';
 
 const INPUT = 'min-h-10 w-full rounded-lg border border-surface-600 bg-surface-900 px-3 py-2 text-sm text-surface-100 placeholder:text-surface-400 outline-none focus:border-gold-500';
 const STATUS_OPTIONS = [
@@ -72,6 +73,7 @@ export default function ProjectDetailPage() {
         <Link href="/crm/projects" className="text-sm text-surface-300 hover:text-surface-100">← Proyectos</Link>
         <span className="text-surface-500">/</span>
         <h1 className="truncate text-lg font-semibold text-surface-50">{project?.title ?? 'Proyecto'}</h1>
+        <ArchiveRecordButton type="project" id={id} redirectTo="/crm/projects" />
       </header>
       <main className="flex-1 overflow-auto p-5 sm:p-8">
         <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(18rem,0.7fr)]">

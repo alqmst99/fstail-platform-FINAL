@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { clientsApi, type Client, type ClientStats } from '../../../../lib/crm-api';
+import { ArchiveRecordButton } from '../../../../components/archive-record-button';
 
 const STATUSES = [
   ['LEAD', 'Prospecto'],
@@ -23,6 +24,7 @@ export default function ClientsPage() {
   const [state, setState] = useState('');
   const [city, setCity] = useState('');
   const [industry, setIndustry] = useState('');
+  const [archivedView, setArchivedView] = useState(false);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -37,6 +39,7 @@ export default function ClientsPage() {
         clientsApi.list({
           page,
           pageSize: 24,
+          ...(archivedView ? { archived: true } : {}),
           ...(search ? { search } : {}),
           ...(status ? { status: status as Client['status'] } : {}),
           ...(country ? { country } : {}),
@@ -56,13 +59,13 @@ export default function ClientsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, search, status, country, state, city, industry]);
+  }, [page, search, status, country, state, city, industry, archivedView]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { void clientsApi.filterOptions().then(setFacets).catch((loadError: unknown) => {
     setError(loadError instanceof Error ? loadError.message : 'No se pudieron cargar los filtros.');
   }); }, []);
-  useEffect(() => { setPage(1); }, [search, status, country, state, city, industry]);
+  useEffect(() => { setPage(1); }, [search, status, country, state, city, industry, archivedView]);
 
   function clearFilters() {
     setSearch('');
@@ -82,7 +85,7 @@ export default function ClientsPage() {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold-300">CRM · relaciones</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-surface-50">Clientes</h1>
           <p className="mt-1 text-sm text-surface-300">
-            {stats ? `${stats.total} registros · ${stats.leads} prospectos · ${stats.active} activos` : 'Empresas y oportunidades'}
+            {archivedView ? `${total} registros en la papelera` : stats ? `${stats.total} registros · ${stats.leads} prospectos · ${stats.active} activos` : 'Empresas y oportunidades'}
           </p>
         </div>
         <Link href="/crm/clients/new" className="inline-flex min-h-10 items-center rounded-lg bg-gold-500 px-4 text-sm font-semibold text-surface-950 shadow-sm hover:bg-gold-400">
@@ -116,6 +119,9 @@ export default function ClientsPage() {
             {STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
           <span className="text-xs text-surface-300">{total} resultado{total === 1 ? '' : 's'}</span>
+          <button type="button" onClick={() => setArchivedView((value) => !value)} className="min-h-9 rounded-lg border border-surface-600 px-3 text-xs font-medium text-surface-100 hover:border-gold-500/60 hover:text-gold-200">
+            {archivedView ? 'Volver a clientes' : 'Papelera'}
+          </button>
           {hasFilters && <button type="button" onClick={clearFilters} className="text-xs font-medium text-gold-300 hover:text-gold-200">Limpiar filtros</button>}
         </div>
       </section>
@@ -125,19 +131,22 @@ export default function ClientsPage() {
         {loading && <p className="text-sm text-surface-300">Cargando clientes…</p>}
         {!loading && !error && clients.length === 0 && (
           <div className="rounded-2xl border border-dashed border-surface-600 bg-surface-900/70 p-10 text-center">
-            <h2 className="font-medium text-surface-100">{hasFilters ? 'No hay coincidencias' : 'Todavía no hay clientes'}</h2>
-            <p className="mt-1 text-sm text-surface-300">{hasFilters ? 'Probá quitar algún filtro o cambiar la búsqueda.' : 'Creá un registro para organizar la prospección y el seguimiento.'}</p>
-            {hasFilters
+            <h2 className="font-medium text-surface-100">{archivedView ? 'La papelera está vacía' : hasFilters ? 'No hay coincidencias' : 'Todavía no hay clientes'}</h2>
+            <p className="mt-1 text-sm text-surface-300">{archivedView ? 'Los clientes que archives aparecerán acá y podrás restaurarlos.' : hasFilters ? 'Probá quitar algún filtro o cambiar la búsqueda.' : 'Creá un registro para organizar la prospección y el seguimiento.'}</p>
+            {archivedView
+              ? null
+              : hasFilters
               ? <button type="button" onClick={clearFilters} className="mt-4 text-sm font-medium text-gold-300">Quitar filtros</button>
               : <Link href="/crm/clients/new" className="mt-4 inline-block text-sm font-medium text-gold-300">Crear cliente →</Link>}
           </div>
         )}
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {clients.map((client) => (
-            <Link key={client.id} href={`/crm/clients/${client.id}`} className="group rounded-xl border border-surface-700 bg-surface-900/80 p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-gold-500/50 hover:bg-surface-800">
+            <article key={client.id} className="group rounded-xl border border-surface-700 bg-surface-900/80 p-4 shadow-sm transition hover:border-gold-500/50 hover:bg-surface-800">
+              {archivedView && <span className="mb-2 inline-flex rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-xs text-amber-100">En papelera</span>}
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h2 className="truncate font-semibold text-surface-50 group-hover:text-gold-200">{client.name}</h2>
+                  <h2 className="truncate font-semibold text-surface-50 group-hover:text-gold-200">{archivedView ? client.name : <Link href={`/crm/clients/${client.id}`}>{client.name}</Link>}</h2>
                   <p className="mt-1 truncate text-sm text-surface-300">{client.industry || 'Rubro sin clasificar'}</p>
                 </div>
                 <span className="shrink-0 rounded-full border border-surface-600 bg-surface-800 px-2.5 py-1 text-xs font-medium text-surface-100">
@@ -157,7 +166,10 @@ export default function ClientsPage() {
                 <span className="truncate">{client.email || client.website || 'Sin contacto registrado'}</span>
                 <span className="shrink-0">{client._count.projects} proyectos · {client._count.audits} auditorías</span>
               </div>
-            </Link>
+              <div className="mt-3 border-t border-surface-700 pt-3">
+                <ArchiveRecordButton type="client" id={client.id} archived={archivedView} />
+              </div>
+            </article>
           ))}
         </div>
         {totalPages > 1 && (

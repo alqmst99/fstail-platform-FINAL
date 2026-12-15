@@ -225,6 +225,26 @@ export function SectionEditor({ audit, auditPackageId, onSave }: SectionEditorPr
     void save(updatedSections);
   }, [save, sections]);
 
+  const removeCustomSection = useCallback(async (key: string) => {
+    if (!window.confirm('¿Eliminar esta sección personalizada y todo su contenido? Esta acción no se puede deshacer.')) {
+      return;
+    }
+
+    setSaving(true);
+    setError('');
+    try {
+      const updated = await auditApi.removeCustomSection(audit.id, key, version);
+      setSections(updated.sections);
+      setVersion(updated.version);
+      setLastSaved(new Date());
+      onSave(updated);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'No se pudo eliminar la sección.');
+    } finally {
+      setSaving(false);
+    }
+  }, [audit.id, onSave, version]);
+
   const packageSectionKeys = getAuditPackageSectionKeys(auditPackageId);
   const visibleSections = sections.filter((section) =>
     !packageSectionKeys || !isPackageManagedSection(section.key) || packageSectionKeys.has(section.key),
@@ -306,9 +326,11 @@ export function SectionEditor({ audit, auditPackageId, onSave }: SectionEditorPr
           section={section}
           guidance={SECTION_GUIDANCE[section.key]}
           disabled={isDone}
+          saving={saving}
           onChange={(field, value) => updateSection(section.key, field, value)}
           onChangeAndSave={(field, value) => updateAndSaveSection(section.key, field, value)}
           onBlur={() => save()}
+          onRemove={() => void removeCustomSection(section.key)}
         />
       ))}
 
@@ -347,12 +369,14 @@ interface SectionCardProps {
   section: AuditSection;
   guidance?: { purpose: string; steps: string[]; resources?: GuidanceResource[] };
   disabled: boolean;
+  saving: boolean;
   onChange: (field: keyof AuditSection, value: unknown) => void;
   onChangeAndSave: (field: keyof AuditSection, value: unknown) => void;
   onBlur: () => void;
+  onRemove: () => void;
 }
 
-function SectionCard({ section, guidance, disabled, onChange, onChangeAndSave, onBlur }: SectionCardProps) {
+function SectionCard({ section, guidance, disabled, saving, onChange, onChangeAndSave, onBlur, onRemove }: SectionCardProps) {
   const enabled = section.enabled !== false;
   const scored = enabled && section.score !== null;
   const scoreColor =
@@ -388,6 +412,17 @@ function SectionCard({ section, guidance, disabled, onChange, onChangeAndSave, o
           )}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
+          {section.key.startsWith('custom_') && !disabled && (
+            <button
+              type="button"
+              onClick={onRemove}
+              onMouseDown={(event) => event.preventDefault()}
+              disabled={saving}
+              className="min-h-9 rounded-md border border-red-400/40 px-2.5 text-xs font-medium text-red-200 hover:bg-red-500/10"
+            >
+              Eliminar sección
+            </button>
+          )}
           <label className="flex min-h-9 items-center gap-2 text-xs text-surface-200 sm:text-sm">
             <input
               type="checkbox"

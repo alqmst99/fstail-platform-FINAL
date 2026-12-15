@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { clientsApi } from '../../../lib/crm-api';
 import { auditApi, type AuditStats, type AuditSummary } from '../../../lib/audit-api';
 import { AuditTabs } from '../../../components/audit/audit-tabs';
+import { ArchiveRecordButton } from '../../../components/archive-record-button';
 
 const STATUSES = [
   ['DRAFT', 'Borrador'],
@@ -24,6 +25,7 @@ export default function AuditPage() {
   const [country, setCountry] = useState('');
   const [state, setState] = useState('');
   const [city, setCity] = useState('');
+  const [archivedView, setArchivedView] = useState(false);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -38,6 +40,7 @@ export default function AuditPage() {
         auditApi.list({
           page,
           pageSize: 24,
+          ...(archivedView ? { archived: true } : {}),
           ...(search ? { search } : {}),
           ...(status ? { status: status as AuditSummary['status'] } : {}),
           ...(country ? { country } : {}),
@@ -56,7 +59,7 @@ export default function AuditPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, search, status, country, state, city]);
+  }, [page, search, status, country, state, city, archivedView]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
@@ -64,7 +67,7 @@ export default function AuditPage() {
       .then(({ countries, states, cities }) => setFacets({ countries, states, cities }))
       .catch((loadError: unknown) => setError(loadError instanceof Error ? loadError.message : 'No se pudieron cargar los filtros.'));
   }, []);
-  useEffect(() => { setPage(1); }, [search, status, country, state, city]);
+  useEffect(() => { setPage(1); }, [search, status, country, state, city, archivedView]);
 
   const hasFilters = Boolean(search || status || country || state || city);
   function clearFilters() {
@@ -81,7 +84,7 @@ export default function AuditPage() {
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold-300">Auditorías · información pública</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-surface-50">Auditorías web</h1>
-          <p className="mt-1 text-sm text-surface-300">{stats ? `${stats.total} registros · ${stats.done} completadas${stats.avgScore !== null ? ` · promedio ${Math.round(stats.avgScore * 10)}/100` : ''}` : 'Revisiones documentadas de presencia web'}</p>
+          <p className="mt-1 text-sm text-surface-300">{archivedView ? `${total} auditorías en la papelera` : stats ? `${stats.total} registros · ${stats.done} completadas${stats.avgScore !== null ? ` · promedio ${Math.round(stats.avgScore * 10)}/100` : ''}` : 'Revisiones documentadas de presencia web'}</p>
         </div>
         <Link href="/audit/new" className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-gold-500 px-4 text-sm font-semibold text-surface-950 hover:bg-gold-400 sm:w-auto">+ Nueva auditoría</Link>
       </header>
@@ -96,6 +99,9 @@ export default function AuditPage() {
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-surface-300 sm:gap-3">
           <select value={status} onChange={(event) => setStatus(event.target.value)} className={`${CONTROL} min-h-9 w-full py-1.5 sm:w-auto`}><option value="">Todos los estados</option>{STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
           <span className="px-1">{total} resultado{total === 1 ? '' : 's'}</span>
+          <button type="button" onClick={() => setArchivedView((value) => !value)} className="min-h-9 rounded-lg border border-surface-600 px-3 text-xs font-medium text-surface-100 hover:border-gold-500/60 hover:text-gold-200">
+            {archivedView ? 'Volver a auditorías' : 'Papelera'}
+          </button>
           {hasFilters && <button type="button" onClick={clearFilters} className="font-medium text-gold-300 hover:text-gold-200">Limpiar filtros</button>}
         </div>
       </section>
@@ -105,16 +111,17 @@ export default function AuditPage() {
         {loading && <p className="text-sm text-surface-300">Cargando auditorías…</p>}
         {!loading && !error && audits.length === 0 && (
           <div className="rounded-2xl border border-dashed border-surface-600 bg-surface-900/70 p-10 text-center">
-            <h2 className="font-medium text-surface-100">{hasFilters ? 'No hay coincidencias' : 'Todavía no hay auditorías'}</h2>
-            <p className="mt-1 text-sm text-surface-300">{hasFilters ? 'Probá limpiar filtros o cambiar la búsqueda.' : 'Creá una revisión pública para documentar hallazgos y próximos pasos.'}</p>
-            {hasFilters ? <button onClick={clearFilters} className="mt-4 text-sm text-gold-300">Quitar filtros</button> : <Link href="/audit/new" className="mt-4 inline-block text-sm text-gold-300">Crear auditoría →</Link>}
+            <h2 className="font-medium text-surface-100">{archivedView ? 'La papelera está vacía' : hasFilters ? 'No hay coincidencias' : 'Todavía no hay auditorías'}</h2>
+            <p className="mt-1 text-sm text-surface-300">{archivedView ? 'Las auditorías archivadas aparecerán acá para que puedas restaurarlas.' : hasFilters ? 'Probá limpiar filtros o cambiar la búsqueda.' : 'Creá una revisión pública para documentar hallazgos y próximos pasos.'}</p>
+            {!archivedView && (hasFilters ? <button onClick={clearFilters} className="mt-4 text-sm text-gold-300">Quitar filtros</button> : <Link href="/audit/new" className="mt-4 inline-block text-sm text-gold-300">Crear auditoría →</Link>)}
           </div>
         )}
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {audits.map((audit) => (
-            <Link key={audit.id} href={`/audit/${audit.id}`} className="group rounded-xl border border-surface-700 bg-surface-900/80 p-4 transition hover:-translate-y-0.5 hover:border-gold-500/50 hover:bg-surface-800">
+            <article key={audit.id} className="group rounded-xl border border-surface-700 bg-surface-900/80 p-4 transition hover:border-gold-500/50 hover:bg-surface-800">
+              {archivedView && <span className="mb-2 inline-flex rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-xs text-amber-100">En papelera</span>}
               <div className="flex items-start justify-between gap-3">
-                <h2 className="min-w-0 break-words font-semibold text-surface-50 group-hover:text-gold-200">{audit.title}</h2>
+                <h2 className="min-w-0 break-words font-semibold text-surface-50 group-hover:text-gold-200">{archivedView ? audit.title : <Link href={`/audit/${audit.id}`}>{audit.title}</Link>}</h2>
                 <span className="shrink-0 rounded-full border border-surface-600 bg-surface-800 px-2.5 py-1 text-xs text-surface-100">{STATUSES.find(([value]) => value === audit.status)?.[1] ?? audit.status}</span>
               </div>
               <p className="mt-3 text-sm text-surface-200">{audit.client?.name ?? 'Sin cliente vinculado'}</p>
@@ -123,7 +130,10 @@ export default function AuditPage() {
                 <span className="min-w-0 break-words">{audit.project?.title ?? 'Sin proyecto'}</span>
                 <span className="shrink-0 rounded-full bg-gold-500/10 px-2.5 py-1 font-semibold text-gold-200">{audit.finalScore === null ? 'Sin puntaje' : `${Math.round(audit.finalScore * 10)}/100`}</span>
               </div>
-            </Link>
+              <div className="mt-3 border-t border-surface-700 pt-3">
+                <ArchiveRecordButton type="audit" id={audit.id} archived={archivedView} />
+              </div>
+            </article>
           ))}
         </div>
         {totalPages > 1 && <nav aria-label="Paginación" className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-surface-700 bg-surface-900/70 px-3 py-3 text-sm text-surface-200 sm:px-4"><span>Página {page} de {totalPages}</span><div className="flex w-full gap-2 sm:w-auto"><button disabled={page === 1} onClick={() => setPage((current) => current - 1)} className="min-h-10 flex-1 rounded-lg border border-surface-600 px-3 py-1.5 disabled:opacity-40 sm:flex-none">Anterior</button><button disabled={page === totalPages} onClick={() => setPage((current) => current + 1)} className="min-h-10 flex-1 rounded-lg border border-surface-600 px-3 py-1.5 disabled:opacity-40 sm:flex-none">Siguiente</button></div></nav>}

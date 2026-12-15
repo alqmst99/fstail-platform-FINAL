@@ -13,6 +13,7 @@ import {
 } from 'class-validator';
 import { PartialType, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PaginationDto } from '../../common/dto/pagination.dto';
+import { Transform } from 'class-transformer';
 
 // ── Report content block types ────────────────────────────────────────
 // Content is stored as a JSON array of typed blocks — extensible for future.
@@ -85,4 +86,10 @@ export class PublishReportDto {
 
 // ── Query ─────────────────────────────────────────────────────────────
 
-export class QueryReportsDto extends PaginationDto {}
+export class QueryReportsDto extends PaginationDto {
+  @ApiPropertyOptional({ type: Boolean, description: 'List soft-deleted reports' })
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsOptional()
+  @IsBoolean()
+  archived?: boolean;
+}

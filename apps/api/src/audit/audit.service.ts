@@ -15,6 +15,7 @@ import type {
   CreateAuditDto,
   UpdateAuditDto,
   UpdateAuditSectionsDto,
+  DeleteAuditSectionDto,
   QueryAuditsDto,
 } from './dto/audit.dto';
 
@@ -43,7 +44,7 @@ export class AuditService {
   async findAll(workspaceId: string, query: QueryAuditsDto) {
     const where = {
       workspaceId,
-      deletedAt: null,
+      deletedAt: query.archived ? { not: null } : null,
       ...(query.status   && { status:    query.status    }),
       ...(query.clientId && { clientId:  query.clientId  }),
       ...(query.projectId && { projectId: query.projectId }),
@@ -278,6 +279,42 @@ export class AuditService {
     return { ...updated, scoreResult, isComplete };
   }
 
+  async removeCustomSection(
+    id: string,
+    dto: DeleteAuditSectionDto,
+    workspaceId: string,
+  ) {
+    const audit = await this.assertAuditExists(id, workspaceId);
+    if (audit.status === 'DONE' as AuditStatus || audit.status === 'ARCHIVED' as AuditStatus) {
+      throw new ForbiddenException('Cannot edit a completed or archived audit');
+    }
+    if (audit.version !== dto.version) {
+      throw new ConflictException(
+        `Audit was modified by someone else. Your version: ${dto.version}, current: ${audit.version}. Please reload and try again.`,
+      );
+    }
+    if (!dto.key.startsWith('custom_')) {
+      throw new BadRequestException('Only custom audit sections can be removed');
+    }
+
+    const sections = (audit.sections as any[]) ?? [];
+    if (!sections.some((section) => section.key === dto.key)) {
+      throw new NotFoundException(`Custom section ${dto.key} not found`);
+    }
+    const remaining = sections.filter((section) => section.key !== dto.key);
+    const scoreResult = calculateScore(remaining);
+    const updated = await this.prisma.audit.update({
+      where: { id },
+      data: {
+        sections: remaining as any,
+        finalScore: scoreResult.finalScoreInt,
+        version: { increment: 1 },
+      },
+    });
+
+    return { ...updated, scoreResult };
+  }
+
   // ── Submit (mark as DONE) ─────────────────────────────────────────
 
   async submit(id: string, workspaceId: string) {
@@ -317,6 +354,18 @@ export class AuditService {
     return this.prisma.audit.update({
       where: { id },
       data: { deletedAt: new Date() },
+    });
+  }
+
+  async restore(id: string, workspaceId: string) {
+    const audit = await this.prisma.audit.findFirst({
+      where: { id, workspaceId, deletedAt: { not: null } },
+      select: { id: true },
+    });
+    if (!audit) throw new NotFoundException(`Archived audit ${id} not found`);
+    return this.prisma.audit.update({
+      where: { id },
+      data: { deletedAt: null },
     });
   }
 

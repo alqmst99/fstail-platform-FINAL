@@ -31,7 +31,7 @@ export class ReportsService {
   async findAll(workspaceId: string, query: QueryReportsDto) {
     const where = {
       workspaceId,
-      deletedAt: null,
+      deletedAt: query.archived ? { not: null } : null,
       ...(query.search && {
         title: { contains: query.search, mode: 'insensitive' as const },
       }),
@@ -59,7 +59,7 @@ export class ReportsService {
     // Annotate with portal status
     const annotated = data.map((r: Record<string,unknown>) => ({
       ...r,
-      portalActive: r.portalToken !== null && (r.portalTokenExpiresAt == null || (r.portalTokenExpiresAt as Date) > new Date()),
+      portalActive: !query.archived && r.portalToken !== null && (r.portalTokenExpiresAt == null || (r.portalTokenExpiresAt as Date) > new Date()),
     }));
 
     return paginate(annotated, total, query);
@@ -229,6 +229,18 @@ export class ReportsService {
     return this.prisma.report.update({
       where: { id },
       data: { deletedAt: new Date() },
+    });
+  }
+
+  async restore(id: string, workspaceId: string) {
+    const report = await this.prisma.report.findFirst({
+      where: { id, workspaceId, deletedAt: { not: null } },
+      select: { id: true },
+    });
+    if (!report) throw new NotFoundException(`Archived report ${id} not found`);
+    return this.prisma.report.update({
+      where: { id },
+      data: { deletedAt: null },
     });
   }
 

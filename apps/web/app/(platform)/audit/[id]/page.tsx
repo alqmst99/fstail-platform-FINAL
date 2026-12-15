@@ -7,6 +7,7 @@ import { StatusBadge } from '../../../../components/ui/status-badge';
 import { AuditDetailClient } from '../../../../components/audit/audit-detail-client';
 import type { Metadata } from 'next';
 import { serverApiFetch } from '../../../../lib/server-api';
+import { ArchiveRecordButton } from '../../../../components/archive-record-button';
 
 async function fetchAudit(id: string) {
   const res = await serverApiFetch(`/audits/${id}`);
@@ -49,6 +50,7 @@ export default async function AuditDetailPage({ params }: { params: { id: string
             </Link>
           )}
         </div>
+        <ArchiveRecordButton type="audit" id={audit.id} redirectTo="/audit" />
       </div>
 
       {/* Client section editor with live score */}

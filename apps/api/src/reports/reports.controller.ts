@@ -121,6 +121,19 @@ export class ReportsController {
     return this.reportsService.remove(id, workspaceId);
   }
 
+  @Post(':id/restore')
+  @ApiCookieAuth('accessToken')
+  @UseGuards(JwtAuthGuard, WorkspaceGuard, RbacGuard)
+  @Roles('ADMIN')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Restore a soft-deleted report (ADMIN+)' })
+  restore(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('workspaceId') workspaceId: string,
+  ) {
+    return this.reportsService.restore(id, workspaceId);
+  }
+
   // ── Public portal route — NO auth ─────────────────────────────────
 
   @Public()

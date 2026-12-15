@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ReportDetailClient } from '../../../../components/reports/report-detail-client';
 import type { Metadata } from 'next';
 import { serverApiFetch } from '../../../../lib/server-api';
+import { ArchiveRecordButton } from '../../../../components/archive-record-button';
 
 async function fetchReport(id: string) {
   const res = await serverApiFetch(`/reports/${id}`);
@@ -42,6 +43,7 @@ export default async function ReportDetailPage({
           <span className="text-surface-600">/</span>
           <h1 className="text-lg font-semibold text-surface-50">{report.title}</h1>
         </div>
+        <ArchiveRecordButton type="report" id={report.id} redirectTo="/reports" />
       </div>
 
       <div className="flex-1 overflow-auto print:overflow-visible">

@@ -31,7 +31,7 @@ const DOCUMENTS = [
 
 export default function GuidesPage() {
   return (
-    <div className="mx-auto flex h-full max-w-7xl flex-col gap-7 overflow-auto p-5 sm:p-8">
+    <div className="flex h-full flex-col gap-7 overflow-auto p-5 sm:p-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold-300">Centro de recursos</p>
